@@ -1,0 +1,63 @@
+{
+  "id": "gp-cloud-storage",
+  "name": "Cloud Storage Model",
+  "description": "Secure cloud storage bucket with access controls.",
+  "model": {
+    "dbId": 0,
+    "humanId": "gp-cloud-storage",
+    "name": "Cloud Storage",
+    "description": "S3-like bucket with specific security controls",
+    "classification": [0],
+    "diagrams": [
+      {
+        "id": "d2",
+        "name": "Storage Layer",
+        "description": "",
+        "nodes": [
+          {
+            "id": "n4",
+            "type": "database",
+            "name": "S3 Bucket",
+            "x": 200.0,
+            "y": 200.0,
+            "dataClassification": [0],
+            "dataProvenance": "",
+            "dataSensitivity": "",
+            "authorizedUsers": "",
+            "custom": "{}"
+          },
+          {
+            "id": "n5",
+            "type": "server",
+            "name": "IAM Policy",
+            "x": 0.0,
+            "y": 200.0,
+            "dataClassification": [0],
+            "dataProvenance": "",
+            "dataSensitivity": "",
+            "authorizedUsers": "",
+            "custom": "{}"
+          }
+        ],
+        "flows": [
+          {
+            "id": "f2",
+            "type": "controlFlow",
+            "sourceNodeId": "n5",
+            "targetNodeId": "n4",
+            "x": 50.0,
+            "y": 200.0,
+            "authRequired": false,
+            "custom": "{}"
+          }
+        ],
+        "boundaries": [],
+        "containerStencils": [],
+        "policies": {},
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      }
+    ]
+  }
+}

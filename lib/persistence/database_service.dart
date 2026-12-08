@@ -10,12 +10,12 @@ import 'persistence_provider.dart';
 class SQLiteProvider implements PersistenceProvider {
   static final SQLiteProvider _instance = SQLiteProvider();
   factory SQLiteProvider() => _instance;
-  SQLiteProvider._internal();
+  SQLiteProvider._();
 
   Database? _database;
   final String dbPath;
 
-  SQLiteProvider._internal() {
+  SQLiteProvider._() {
     final dbDir = Directory(getApplicationDocumentsDirectory().path);
     if (!dbDir.existsSync()) {
       dbDir.createSync(recursive: true);

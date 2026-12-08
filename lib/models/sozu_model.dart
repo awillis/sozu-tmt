@@ -176,6 +176,24 @@ class NodeStencil extends StencilAttributes {
       y: y,
     );
   }
+
+  factory NodeStencil.fromJson(Map<String, dynamic> json) {
+    return NodeStencil(
+      id: json['id'] as String,
+      type: StencilType.values.firstWhere(
+        (e) => e.toString() == (json['type'] as String),
+        orElse: () => StencilType.server,
+      ),
+      authorizedUsers: (json['authorizedUsers'] as String).split(',').where((s) => s.isNotEmpty).toList(),
+      meta: json['meta'] as Map<String, dynamic> ?? const {},
+      name: json['name'] as String?,
+      description: json['description'] as String?,
+      x: (json['x'] as num).double,
+      y: (json['y'] as num).double,
+      custom: json['custom'] as Map<String, dynamic> ?? const {},
+      classification: DataClassification.fromMap(json['classification'] as Map<String, dynamic>),
+    );
+  }
 }
 
 /// A flow stencil object on the diagram
@@ -258,6 +276,25 @@ class FlowStencil extends StencilAttributes {
       y: y,
     );
   }
+
+  factory FlowStencil.fromJson(Map<String, dynamic> json) {
+    return FlowStencil(
+      id: json['id'] as String,
+      type: StencilType.values.firstWhere(
+        (e) => e.toString() == (json['type'] as String),
+        orElse: () => StencilType.dataFlow,
+      ),
+      sourceNodeId: json['sourceNodeId'] as String?,
+      targetNodeId: json['targetNodeId'] as String?,
+      authRequired: json['authRequired'] as bool? ?? false,
+      x: (json['x'] as num).double,
+      y: (json['y'] as num).double,
+      name: json['name'] as String?,
+      description: json['description'] as String?,
+      custom: json['custom'] as Map<String, dynamic> ?? const {},
+      classification: DataClassification.fromMap(json['classification'] as Map<String, dynamic>),
+    );
+  }
 }
 
 /// A boundary stencil object on the diagram
@@ -338,6 +375,22 @@ class BoundaryStencil extends StencilAttributes {
       description: description,
       x: x,
       y: y,
+    );
+  }
+
+  factory BoundaryStencil.fromJson(Map<String, dynamic> json) {
+    return BoundaryStencil(
+      id: json['id'] as String,
+      type: StencilType.values.firstWhere(
+        (e) => e.toString() == (json['type'] as String),
+        orElse: () => StencilType.boundary,
+      ),
+      x: (json['x'] as num).double,
+      y: (json['y'] as num).double,
+      name: json['name'] as String?,
+      description: json['description'] as String?,
+      custom: json['custom'] as Map<String, dynamic> ?? const {},
+      classification: DataClassification.fromMap(json['classification'] as Map<String, dynamic>),
     );
   }
 }
@@ -556,6 +609,7 @@ class SozuModel extends ChangeNotifier {
         'name': name,
         'description': description,
         'diagrams': diagrams.map((d) => d.toJson()).toList(),
+        'policies': policies,
         'classification': classification.toMap(),
       };
 
@@ -565,6 +619,7 @@ class SozuModel extends ChangeNotifier {
         name: json['name'] as String,
         description: json['description'] as String?,
         diagrams: (json['diagrams'] as List).map((d) => Diagram.fromJson(d as Map<String, dynamic>)).toList(),
+        policies: json['policies'] as Map<String, String> ?? const {},
         classification: DataClassification.fromMap(json['classification'] as Map<String, dynamic>),
       );
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
+import 'package:sozu_tmt/services/policy_validator.dart';
 
 /// A widget that renders a Sozu Diagram on a 40-pixel snapped grid.
 class DiagramCanvas extends StatefulWidget {
@@ -19,7 +20,7 @@ class DiagramCanvas extends StatefulWidget {
 class _DiagramCanvasState extends State<DiagramCanvas> {
   NodeStencil? _selectedNode;
   ContainerStencil? _selectedContainer;
-  
+
   // Dragging state
   bool _isDragging = false;
 
@@ -27,12 +28,40 @@ class _DiagramCanvasState extends State<DiagramCanvas> {
   String? _activeSourceNodeId;
   Offset? _connectionStart;
 
+  List<String> _validationErrors = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _runValidation();
+  }
+
+  void _runValidation() {
+    setState(() {
+      _validationErrors = PolicyValidator.validate(widget.diagram);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
       color: Colors.white,
       child: Stack(
         children: [
+          // Validation Overlay
+          if (_validationErrors.isNotEmpty)
+            Positioned(
+              top: 10,
+              right: 10,
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                color: Colors.red.withOpacity(0.8),
+                child: Text(
+                  'Policy Violations: ${_validationErrors.join(", ")}',
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                ),
+              ),
+            ),
           // Draw Boundaries
           ...widget.diagram.boundaries.map((boundary) => _drawBoundary(boundary)),
 
@@ -41,7 +70,7 @@ class _DiagramCanvasState extends State<DiagramCanvas> {
 
           // Draw Flows
           ...widget.diagram.flows.map((flow) => _drawFlow(flow)),
-          
+
           // Draw Active Connection Preview
           if (_activeSourceNodeId != null && _connectionStart != null)
             _drawPreviewFlow(),
@@ -74,6 +103,7 @@ class _DiagramCanvasState extends State<DiagramCanvas> {
               node.x = ((node.x + details.dx) / 40).floor() * 40;
               node.y = ((node.y + details.dy) / 40).floor() * 40;
             });
+            _runValidation();
           }
         },
         onVerticalDragUpdate: (details) {
@@ -82,6 +112,7 @@ class _DiagramCanvasState extends State<DiagramCanvas> {
               node.x = ((node.x + details.dx) / 40).floor() * 40;
               node.y = ((node.y + details.dy) / 40).floor() * 40;
             });
+            _runValidation();
           }
         },
         onLongPressStart: (details) {
@@ -109,6 +140,7 @@ class _DiagramCanvasState extends State<DiagramCanvas> {
                 y: 0,
               );
               widget.onFlowCreated(newFlow);
+              _runValidation();
             }
             
             setState(() {
@@ -202,7 +234,7 @@ class _DiagramCanvasState extends State<DiagramCanvas> {
     
     final double endX = _connectionStart!.dx;
     final double endY = _connectionStart!.dy;
-
+    
     return Positioned(
       left: startX,
       top: startY,

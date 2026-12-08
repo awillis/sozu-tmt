@@ -7,7 +7,7 @@ import 'package:sozu_tmt/persistence/database_service.dart';
 class PersistenceManager {
   static final PersistenceManager _instance = PersistenceManager();
   factory PersistenceManager() => _instance;
-  PersistenceManager._internal();
+  PersistenceManager._();
 
   /// Use the provider for persistence operations.
   /// This can be switched between SQLiteProvider and WebLiteProvider.

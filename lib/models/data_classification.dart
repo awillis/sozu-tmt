@@ -128,7 +128,10 @@ class DataClassification {
     return DataClassification(resultValue);
   }
  
-  factory DataClassification.fromMap(Map<String, dynamic> map) {
+  factory DataClassification.fromMap(dynamic map) {
+    if (map is List) {
+      return DataClassification(map.first as int);
+    }
     return DataClassification(map['value'] as int);
   }
  

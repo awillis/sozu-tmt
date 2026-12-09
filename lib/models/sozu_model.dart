@@ -28,12 +28,14 @@ abstract class StencilAttributes {
   final String description;
   final Map<String, dynamic> custom;
   final DataClassification classification;
+  final LockState lockState;
 
   StencilAttributes({
     required this.name,
     this.description = '',
     this.custom = const {},
     this.classification = const DataClassification(0),
+    this.lockState = LockState.available,
   });
 
   Map<String, dynamic> toJson();
@@ -59,7 +61,9 @@ class NodeStencil extends StencilAttributes {
     this.y = 0.0,
     this.custom,
     this.classification = const DataClassification(0),
+    this.lockState = LockState.available,
   });
+
 
   @override
   Map<String, dynamic> toJson() => {
@@ -73,6 +77,7 @@ class NodeStencil extends StencilAttributes {
         'y': y,
         'custom': custom,
         'classification': classification.toMap(),
+        'lockState': lockState.toString(),
       };
 
   factory NodeStencil.server({
@@ -192,6 +197,10 @@ class NodeStencil extends StencilAttributes {
       y: (json['y'] as num).double,
       custom: json['custom'] as Map<String, dynamic> ?? const {},
       classification: DataClassification.fromMap(json['classification'] as Map<String, dynamic>),
+      lockState: LockState.values.firstWhere(
+        (e) => e.toString() == (json['lockState'] as String),
+        orElse: () => LockState.available,
+      ),
     );
   }
 }
@@ -218,6 +227,7 @@ class FlowStencil extends StencilAttributes {
     this.description,
     this.custom,
     this.classification = const DataClassification(0),
+    this.lockState = LockState.available,
   });
 
   @override
@@ -233,6 +243,7 @@ class FlowStencil extends StencilAttributes {
         'description': description,
         'custom': custom,
         'classification': classification.toMap(),
+        'lockState': lockState.toString(),
       };
 
   factory FlowStencil.dataFlow({
@@ -293,6 +304,10 @@ class FlowStencil extends StencilAttributes {
       description: json['description'] as String?,
       custom: json['custom'] as Map<String, dynamic> ?? const {},
       classification: DataClassification.fromMap(json['classification'] as Map<String, dynamic>),
+      lockState: LockState.values.firstWhere(
+        (e) => e.toString() == (json['lockState'] as String),
+        orElse: () => LockState.available,
+      ),
     );
   }
 }
@@ -313,6 +328,7 @@ class BoundaryStencil extends StencilAttributes {
     this.description,
     this.custom,
     this.classification = const DataClassification(0),
+    this.lockState = LockState.available,
   });
 
   @override
@@ -325,6 +341,7 @@ class BoundaryStencil extends StencilAttributes {
         'description': description,
         'custom': custom,
         'classification': classification.toMap(),
+        'lockState': lockState.toString(),
       };
 
   factory BoundaryStencil.perimeter({
@@ -391,6 +408,10 @@ class BoundaryStencil extends StencilAttributes {
       description: json['description'] as String?,
       custom: json['custom'] as Map<String, dynamic> ?? const {},
       classification: DataClassification.fromMap(json['classification'] as Map<String, dynamic>),
+      lockState: LockState.values.firstWhere(
+        (e) => e.toString() == (json['lockState'] as String),
+        orElse: () => LockState.available,
+      ),
     );
   }
 }
@@ -411,6 +432,7 @@ class ContainerStencil extends StencilAttributes {
     this.description,
     this.custom,
     this.classification = const DataClassification(0),
+    this.lockState = LockState.available,
   });
 
   @override
@@ -423,6 +445,7 @@ class ContainerStencil extends StencilAttributes {
         'description': description,
         'custom': custom,
         'classification': classification.toMap(),
+        'lockState': lockState.toString(),
       };
 
   factory ContainerStencil.fromJson(Map<String, dynamic> json) {
@@ -440,6 +463,10 @@ class ContainerStencil extends StencilAttributes {
       description: json['description'] as String?,
       custom: json['custom'] as Map<String, dynamic> ?? const {},
       classification: DataClassification.fromMap(json['classification'] as Map<String, dynamic>),
+      lockState: LockState.values.firstWhere(
+        (e) => e.toString() == (json['lockState'] as String),
+        orElse: () => LockState.available,
+      ),
     );
   }
 }

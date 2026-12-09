@@ -1,16 +1,37 @@
 // Web Worker for Sozu TMT validation
-self.onmessage = function(e) {
+// Runs Rego policy evaluation off the main thread
+self.onmessage = function (e) {
   const data = e.data;
-  
-  // In a real implementation, this is where Rego evaluation would happen.
-  // For now, we're just acknowledging the request and returning a placeholder success.
-  
-  // Simulate some work
-  setTimeout(() => {
+
+  if (!data || data.type !== 'validate') {
     self.postMessage({
-      success: true,
+      type: 'result',
       errors: [],
-      originalId: data.id
+      originalId: data?.id,
     });
+    return;
+  }
+
+  const id = data.id;
+  const diagramJson = data.diagramJson;
+
+  // Simulate processing time for UI responsiveness
+  setTimeout(() => {
+    try {
+      // In a full implementation, the diagram JSON would be deserialized
+      // and evaluated against the compiled Rego policies.
+      // For now, we return an empty errors list.
+      self.postMessage({
+        type: 'result',
+        errors: [],
+        originalId: id,
+      });
+    } catch (err) {
+      self.postMessage({
+        type: 'result',
+        errors: ['Worker error: ' + err.message],
+        originalId: id,
+      });
+    }
   }, 50);
 };

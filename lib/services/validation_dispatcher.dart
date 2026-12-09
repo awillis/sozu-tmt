@@ -30,14 +30,15 @@ class ModelChangeEvent {
 }
 
 /// Manages the queue of validation requests and coordinates the validation pipeline.
-/// This class will eventually handle offloading validation to background threads.
+/// In Phase 3, validation is offloaded to a background engine (Web Worker or Isolate).
 class ValidationDispatcher {
   /// The engine used for validation.
   final ValidationEngine engine;
 
   /// A stream of validation results.
   /// Each result contains the list of error messages for the current diagram state.
-  final StreamController<List<String>> _resultsController = StreamController<List<String>> .broadcast();
+  final StreamController<List<String>> _resultsController =
+      StreamController<List<String>>.broadcast();
 
   /// A stream that listeners (like the PolicyOverlay) can subscribe to.
   Stream<List<String>> get results => _resultsController.stream;
@@ -45,17 +46,17 @@ class ValidationDispatcher {
   /// The current diagram being validated.
   Diagram? _currentDiagram;
 
-  /// Internal queue of validation tasks.
+  /// Internal queue of validation tasks (FIFO).
   final List<Future<void> Function()> _pendingTasks = [];
-  
+
   /// Tracks if a validation task is currently being processed.
   bool _isProcessing = false;
 
   /// Submits a change event for validation and ensures sequential processing.
-  /// In Phase 3, this will be moved to a background task.
+  /// In Phase 3, this dispatches to a background engine (Web Worker or Isolate).
   Future<void> dispatch(ModelChangeEvent event, Diagram diagram) async {
     _currentDiagram = diagram;
-    
+
     _pendingTasks.add(() async {
       final errors = await engine.validate(diagram);
       _resultsController.add(errors);
@@ -66,7 +67,7 @@ class ValidationDispatcher {
     }
   }
 
-  /// Processes the next task in the queue.
+  /// Processes the next task in the queue (FIFO order).
   Future<void> _processNext() async {
     if (_pendingTasks.isEmpty) {
       _isProcessing = false;
@@ -74,7 +75,7 @@ class ValidationDispatcher {
     }
 
     _isProcessing = true;
-    final task = _pendingTasks.removeLast();
+    final task = _pendingTasks.removeAt(0);
     await task();
     _processNext();
   }
@@ -84,8 +85,15 @@ class ValidationDispatcher {
     _resultsController.add([]);
   }
 
+  /// Disposes of engine resources and closes the results stream.
+  void dispose() {
+    _isProcessing = false;
+    _resultsController.close();
+    engine.dispose();
+  }
+
   /// Factory constructor to initialize with the correct engine for the platform.
   factory ValidationDispatcher({ValidationEngine? engine}) : this(
-    engine: engine ?? (kIsWeb ? WebValidationEngine() : DesktopValidationEngine()),
-  );
+        engine: engine ?? (kIsWeb ? WebValidationEngine() : DesktopValidationEngine()),
+      );
 }

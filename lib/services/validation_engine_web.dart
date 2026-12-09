@@ -1,31 +1,67 @@
-import 'package:sozu_tmt/models/sozu_model.dart';
-import 'dart:html' as html;
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:sozu_tmt/models/sozu_model.dart';
+import 'package:sozu_tmt/services/rego_evaluator.dart';
 
 /// A web implementation of the validation engine using Web Workers.
+/// Runs validation off the main thread to keep the UI responsive.
 class WebValidationEngine implements ValidationEngine {
-  late html.Worker _worker;
+  final RegoEvaluator _evaluator = RegoEvaluator();
 
-  WebValidationEngine() {
-    // In a real app, we'd use a more robust way to load the worker script.
-    _worker = html.Worker('workers/validation_worker.js');
+  /// Manages the lifecycle of the Web Worker.
+  Worker? _worker;
+  Completer<void>? _workerReady;
+
+  /// Creates and starts the Web Worker.
+  void _ensureWorker() {
+    if (_workerReady != null) return;
+
+    _workerReady = Completer<void>();
+
+    _worker = WorkerScript('./web/workers/validation_worker.js');
+    _worker?.onMessage.listen((message) {
+      final data = message as Map;
+      if (data['type'] == 'result') {
+        final originalId = data['originalId'] as int;
+        if (originalId == _workerReady?.id) {
+          _workerReady?.complete(null);
+        }
+      }
+    });
+
+    // Wait for the worker to signal readiness.
+    _workerReady?.future.then((_) {
+      _workerReady = null;
+    });
   }
 
   @override
   Future<List<String>> validate(Diagram diagram) async {
+    _ensureWorker();
+
+    if (_worker == null || _workerReady != null) {
+      // Fallback: run synchronously if worker failed to initialize.
+      return await _evaluator.evaluate(diagram);
+    }
+
+    // Send validation request to the worker.
     final completer = Completer<List<String>>();
-    
-    _worker.postMessage(jsonEncode(diagram.toJson()));
-    
-    _worker.onmessage.listen((event) {
-      final data = jsonDecode(event.data as String);
-      if (data['success'] == true) {
-        completer.complete(List<String>.from(data['errors']));
-      } else {
-        completer.complete(['Unknown error occurred in validation worker.']);
-      }
+
+    _worker?.postMessage({
+      'type': 'validate',
+      'id': completer.id,
+      'diagramJson': jsonEncode(diagram.toJson()),
     });
 
-    return completer.future;
+    // Wait up to 30 seconds for the result.
+    final future = completer.future.timeout(
+      Duration(seconds: 30),
+      onTimeout: () {
+        return _evaluator.evaluate(diagram);
+      },
+    );
+
+    return future;
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:sozu_tmt/models/sozu_model.dart';
+import 'package:sozu_tmt/services/feedback_manager.dart';
 
 /// A central class for evaluating Rego policies against a Sozu Diagram.
 /// This class serializes the diagram state and evaluates policies from the policies/ directory.
@@ -22,6 +23,13 @@ class RegoEvaluator {
     }
 
     return errors;
+  }
+
+  /// Evaluates all policies in the diagram and returns a list of mentored feedback messages.
+  Future<List<MentorMessage>> evaluateWithFeedback(Diagram diagram) async {
+    final rawErrors = await evaluate(diagram);
+    final feedbackManager = FeedbackManager();
+    return feedbackManager.getMentorMessages(rawErrors);
   }
 
   /// Loads all .rego policy files from the policies/ directory.
@@ -242,21 +250,4 @@ class RegoEvaluator {
 
     return false;
   }
-}
-
-/// Represents a parsed Rego rule.
-class RegoRule {
-  final String type;
-  final String content;
-  final String? message;
-  final bool referencesFlows;
-  final bool referencesVpcs;
-
-  const RegoRule({
-    required this.type,
-    required this.content,
-    this.message,
-    this.referencesFlows = false,
-    this.referencesVpcs = false,
-  });
 }

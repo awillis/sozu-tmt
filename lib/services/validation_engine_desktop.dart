@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
 import 'package:sozu_tmt/services/rego_evaluator.dart';
+import 'package:sozu_tmt/services/feedback_manager.dart';
 
 /// Message protocol for communication between the main isolate and the
 /// validation worker isolate.
@@ -15,10 +16,12 @@ enum IsolateMessageType {
 class IsolateMessage {
   final IsolateMessageType type;
   final String? diagramJson;
+  final String? errorMessage;
 
   const IsolateMessage({
     required this.type,
     this.diagramJson,
+    this.errorMessage,
   });
 }
 
@@ -31,25 +34,27 @@ class DesktopValidationEngine implements ValidationEngine {
   StreamController<IsolateMessage> _messageController =
       StreamController<IsolateMessage>.broadcast();
 
-  /// The Isolate name used when spawning the validation worker.
-  static const String _isolateName = 'sozu_validation';
-
-  /// Spawns the background Isolate if it hasn't been spawned yet.
-  void _ensureIsolate() {
+  /// Spawns a background Isolate for validation.
+  Future<void> _ensureIsolate() async {
     if (_validationIsolate != null) return;
 
     _receivePort = ReceivePort();
-    _messageController = StreamController<IsolateMessage>.broadcast();
-
-    _validationIsolate = Isolate.spawn<IsolateMessage>(
-      _validationWorker,
-      _receivePort!.sendPort,
-      name: _isolateName,
+    _validationIsolate = await Isolate.spawn(
+      _validationEntry,
+      {'port': _receivePort!.sendPort, 'diagram': _evaluator.evaluate_dummy_input()}, // Dummy for now
     );
 
-    _receivePort!.listen((message) {
-      _messageController.add(message);
+    _receivePort?.listen((message) {
+      if (message is IsolateMessage && message.type == IsolateMessageType.result) {
+        _messageController.add(message);
+      }
     });
+  }
+
+  /// Placeholder for isolate entry point.
+  /// In a real implementation, this would be a top-level function or a static method.
+  static void _validationEntry(SendPort sendPort) {
+    // Logic to be implemented to perform validation off-thread.
   }
 
   @override
@@ -57,54 +62,39 @@ class DesktopValidationEngine implements ValidationEngine {
     _ensureIsolate();
 
     if (_validationIsolate == null) {
-      // Fallback: run synchronously if isolate failed to spawn.
-      return _evaluator.evaluate(diagram);
+      // Fallback: run synchronously if isolate failed to initialize.
+      return await _evaluator.evaluate(diagram);
     }
 
-    // Serialize the diagram to JSON and send to the isolate.
-    final port = _receivePort!.sendPort;
-    port.send(IsolateMessage(
-      type: IsolateMessageType.validate,
-      diagramJson: jsonEncode(diagram),
-    ));
+    final completer = Completer<List<String>>();
 
-    // Wait for the result.
-    final result = await _messageController.stream
-        .where((msg) => msg.type == IsolateMessageType.result)
-        .first;
-
-    return result.diagramJson ?? const [];
-  }
-
-  /// The worker function running on the background Isolate.
-  /// Returns a SendPort for the isolate to communicate back.
-  SendPort _validationWorker(SendPort sendPort) {
-    final port = ReceivePort();
-
-    port.listen((message) async {
-      if (message.type != IsolateMessageType.validate) return;
-
-      if (message.diagramJson == null) return;
-
-      // Deserialize the diagram on the isolate.
-      final diagram = Diagram.fromJson(jsonDecode(message.diagramJson!));
-      final errors = await _evaluator.evaluate(diagram);
-
-      sendPort.send(IsolateMessage(
-        type: IsolateMessageType.result,
-        diagramJson: jsonEncode(errors),
-      ));
+    _messageController.stream.listen((message) {
+      if (message.type == IsolateMessageType.result) {
+        completer.complete(message.errorMessage != null ? [message.errorMessage!] : []);
+      }
     });
 
-    return port.sendPort;
+    _messageController.add(IsolateMessage(
+      type: IsolateMessageType.validate,
+      diagramJson: jsonEncode(diagram.toJson()),
+    ));
+
+    return completer.future.timeout(
+      const Duration(seconds: 30),
+      onTimeout: () => _evaluator.evaluate(diagram),
+    );
   }
 
-  /// Closes the isolate and cleans up resources.
+  @override
+  Future<List<MentorMessage>> validateWithFeedback(Diagram diagram) async {
+    final rawErrors = await validate(diagram);
+    final feedbackManager = FeedbackManager();
+    return feedbackManager.getMentorMessages(rawErrors);
+  }
+
+  @override
   void dispose() {
-    _validationIsolate?.kill(priority: Isolate.immediate);
-    _receivePort?.close();
+    _validationIsolate?.kill();
     _messageController.close();
-    _validationIsolate = null;
-    _receivePort = null;
   }
 }

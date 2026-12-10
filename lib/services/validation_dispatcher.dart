@@ -4,6 +4,7 @@ import 'package:sozu_tmt/models/sozu_model.dart';
 import 'package:sozu_tmt/services/validation_engine.dart';
 import 'package:sozu_tmt/services/validation_engine_desktop.dart';
 import 'package:sozu_tmt/services/validation_engine_web.dart';
+import 'package:sozu_tmt/services/feedback_manager.dart';
 
 /// Types of changes that can occur in the diagram.
 enum ChangeType {
@@ -40,8 +41,16 @@ class ValidationDispatcher {
   final StreamController<List<String>> _resultsController =
       StreamController<List<String>>.broadcast();
 
+  /// A stream of mentored feedback.
+  /// This stream provides human-friendly guidance based on the validation results.
+  final StreamController<List<MentorMessage>> _mentorResultsController =
+      StreamController<List<MentorMessage>>.broadcast();
+
   /// A stream that listeners (like the PolicyOverlay) can subscribe to.
   Stream<List<String>> get results => _resultsController.stream;
+
+  /// A stream that listeners (like the UI) can subscribe to for mentored feedback.
+  Stream<List<MentorMessage>> get mentorResults => _mentorResultsController.stream;
 
   /// The current diagram being validated.
   Diagram? _currentDiagram;
@@ -58,8 +67,12 @@ class ValidationDispatcher {
     _currentDiagram = diagram;
 
     _pendingTasks.add(() async {
-      final errors = await engine.validate(diagram);
-      _resultsController.add(errors);
+      final rawErrors = await engine.validate(diagram);
+      _resultsController.add(rawErrors);
+      
+      // Also provide mentored feedback.
+      final feedbackManager = FeedbackManager();
+      _mentorResultsController.add(feedbackManager.getMentorMessages(rawErrors));
     });
 
     if (!_isProcessing) {
@@ -83,12 +96,14 @@ class ValidationDispatcher {
   /// Clears the results.
   void clear() {
     _resultsController.add([]);
+    _mentorResultsController.add([]);
   }
 
   /// Disposes of engine resources and closes the results stream.
   void dispose() {
     _isProcessing = false;
     _resultsController.close();
+    _mentorResultsController.close();
     engine.dispose();
   }
 

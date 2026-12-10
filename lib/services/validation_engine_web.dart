@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
 import 'package:sozu_tmt/services/rego_evaluator.dart';
+import 'package:sozu_tmt/services/feedback_manager.dart';
 
 /// A web implementation of the validation engine using Web Workers.
 /// Runs validation off the main thread to keep the UI responsive.
@@ -56,12 +57,24 @@ class WebValidationEngine implements ValidationEngine {
 
     // Wait up to 30 seconds for the result.
     final future = completer.future.timeout(
-      Duration(seconds: 30),
+      const Duration(seconds: 30),
       onTimeout: () {
         return _evaluator.evaluate(diagram);
       },
     );
 
     return future;
+  }
+
+  @override
+  Future<List<MentorMessage>> validateWithFeedback(Diagram diagram) async {
+    final rawErrors = await validate(diagram);
+    final feedbackManager = FeedbackManager();
+    return feedbackManager.getMentorMessages(rawErrors);
+  }
+
+  @override
+  void dispose() {
+    _worker?.terminate();
   }
 }

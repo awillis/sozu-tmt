@@ -3,13 +3,13 @@ import 'package:sozu_tmt/services/policy_validator.dart';
 
 /// A widget that renders policy validation errors on the diagram.
 class PolicyOverlay extends StatelessWidget {
-  final List<String> errors;
+  final List<String>? errors;
 
   const PolicyOverlay({super.key, required this.errors});
 
   @override
   Widget build(BuildContext context) {
-    if (errors.isEmpty) return const SizedBox.shrink();
+    if (errors == null || errors.isEmpty) return const SizedBox.shrink();
 
     return Positioned(
       top: 10,

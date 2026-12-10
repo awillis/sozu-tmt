@@ -1,0 +1,75 @@
+{
+  "id": "gp-edge-computing-node",
+  "name": "Edge Computing Node",
+  "description": "A localized edge computing node for low-latency processing.",
+  "model": {
+    "dbId": 0,
+    "humanId": "gp-edge-computing-node",
+    "name": "Edge Node",
+    "description": "Localized processing unit with data synchronization to central cloud.",
+    "classification": [0],
+    "diagrams": [
+      {
+        "id": "d1",
+        "name": "Edge Topology",
+        "description": "",
+        "nodes": [
+          {
+            "id": "n1",
+            "type": "server",
+            "name": "Local Processing Unit",
+            "x": 100.0,
+            "y": 100.0,
+            "dataClassification": [0],
+            "dataProvenance": "",
+            "dataSensitivity": "",
+            "authorizedUsers": "",
+            "custom": "{}"
+          },
+          {
+            "id": "n2",
+            "type": "boundary",
+            "name": "Edge Location",
+            "x": 50.0,
+            "y": 50.0,
+            "dataClassification": [0],
+            "dataProvenance": "",
+            "dataSensitivity": "",
+            "authorizedUsers": "",
+            "custom": "{}"
+          },
+          {
+            "id": "n3",
+            "type": "server",
+            "name": "Cloud Sync Gateway",
+            "x": 500.0,
+            "y": 100.0,
+            "dataClassification": [0],
+            "dataProvenance": "",
+            "dataSensitivity": "",
+            "authorizedUsers": "",
+            "custom": "{}"
+          }
+        ],
+        "flows": [
+          {
+            "id": "f1",
+            "type": "dataFlow",
+            "sourceNodeId": "n1",
+            "targetNodeId": "n3",
+            "x": 300.0,
+            "y": 100.0,
+            "authRequired": true,
+            "custom": "{}"
+          }
+        ],
+        "boundaries": [],
+        "containerStencils": [],
+        "policies": {},
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      }
+    ]
+  }
+}

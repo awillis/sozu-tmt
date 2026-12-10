@@ -1,0 +1,85 @@
+{
+  "id": "gp-secure-data-warehouse",
+  "name": "Secure Data Warehouse",
+  "description": "A secured central data warehouse with ETL pipelines and access controls.",
+  "model": {
+    "dbId": 0,
+    "humanId": "gp-secure-data-warehouse",
+    "name": "Data Warehouse",
+    "description": "Centralized data lake with strict ingestion pipelines.",
+    "classification": [0],
+    "diagrams": [
+      {
+        "id": "d1",
+        "name": "Ingestion Pipeline",
+        "description": "",
+        "nodes": [
+          {
+            "id": "n1",
+            "type": "server",
+            "name": "ETL Pipeline",
+            "x": 100.0,
+            "y": 100.0,
+            "dataClassification": [0],
+            "dataProvenance": "",
+            "dataSensitivity": "",
+            "authorizedUsers": "",
+            "custom": "{}"
+          },
+          {
+            "id": "n2",
+            "type": "database",
+            "name": "Data Warehouse",
+            "x": 400.0,
+            "y": 100.0,
+            "dataClassification": [0],
+            "dataProvenance": "",
+            "dataSensitivity": "",
+            "authorizedUsers": "",
+            "custom": "{}"
+          },
+          {
+            "id": "n3",
+            "type": "server",
+            "name": "Audit Log",
+            "x": 400.0,
+            "y": 300.0,
+            "dataClassification": [0],
+            "dataProvenance": "",
+            "dataSensitivity": "",
+            "authorizedUsers": "",
+            "custom": "{}"
+          }
+        ],
+        "flows": [
+          {
+            "id": "f1",
+            "type": "dataFlow",
+            "sourceNodeId": "n1",
+            "targetNodeId": "n2",
+            "x": 250.0,
+            "y": 100.0,
+            "authRequired": true,
+            "custom": "{}"
+          },
+          {
+            "id": "f2",
+            "type": "controlFlow",
+            "sourceNodeId": "n2",
+            "targetNodeId": "n3",
+            "x": 400.0,
+            "y": 200.0,
+            "authRequired": false,
+            "custom": "{}"
+          }
+        ],
+        "boundaries": [],
+        "containerStencils": [],
+        "policies": {},
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0
+      }
+    ]
+  }
+}

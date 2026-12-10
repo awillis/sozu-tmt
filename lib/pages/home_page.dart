@@ -3,9 +3,10 @@ import 'package:sozu_tmt/models/template.dart';
 import 'package:sozu_tmt/services/template_loader.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
 import 'package:sozu_tmt/persistence/persistence_manager.dart';
+import 'package:sozu_tmt/pages/project_wizard_page.dart';
 
-/// The main "One-Page" UI for the TMT Open tool.
-/// It provides a gallery of "Golden Path" templates and a workspace for the selected model.
+/// The main \"One-Page\" UI for the TMT Open tool.
+/// It provides a gallery of \"Golden Path\" templates and a workspace for the selected model.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -51,6 +52,14 @@ class _HomePageState extends State<HomePage> {
     debugPrint('Selected model: ${model.name}');
   }
 
+  Future<void> _startWizard() async {
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const ProjectWizardPage()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -72,8 +81,102 @@ class _HomePageState extends State<HomePage> {
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _selectedModel == null
-              ? _buildTemplateGallery()
+              ? _buildDiscoveryMode()
               : _buildWorkspace(),
+    );
+  }
+
+  Widget _buildDiscoveryMode() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Welcome to Sozu TMT',
+            style: TextStyle(fontSize: 32, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Let\'s build your model. Choose a path below to get started.',
+            style: TextStyle(fontSize: 16, color: Colors.grey),
+          ),
+          const SizedBox(height: 32),
+          
+          // Featured Section
+          const Text(
+            'Featured Starter Kits',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 16),
+          _buildFeaturedTemplates(),
+          
+          const Divider(height: 48),
+          
+          // Wizard Section
+          const Text(
+            'Need a custom path?',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Use our guided Wizard to build a unique architecture from the ground up.',
+            style: TextStyle(fontSize: 16, color: Colors.grey),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: _startWizard,
+            icon: const Icon(Icons.construction),
+            label: const Text('Start Guided Wizard'),
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 32),
+              backgroundColor: Colors.blueAccent,
+              foregroundColor: Colors.white,
+            ),
+          ),
+          
+          const SizedBox(height: 48),
+          const Text(
+            'Explore All Templates',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 16),
+          _buildTemplateGallery(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFeaturedTemplates() {
+    // Look for specific templates to feature
+    final featuredIds = ['gp-high-availability-web', 'gp-secure-data-warehouse', 'gp-edge-computing-node'];
+    final featured = _templates.where((t) => featuredIds.contains(t.id)).toList();
+
+    return Wrap(
+      spacing: 16,
+      runSpacing: 16,
+      children: featured.map((template) {
+        return Card(
+          elevation: 4,
+          child: Container(
+            width: 300,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(template.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text(template.description, maxLines: 3, overflow: TextOverflow.ellipsis),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => _selectTemplate(template),
+                  child: const Text('Select Template'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 
@@ -97,8 +200,6 @@ class _HomePageState extends State<HomePage> {
   }
 
   String? _selectedDiagramId;
-
-  // ... (keep everything else the same until _buildWorkspace)
 
   Widget _buildWorkspace() {
     if (_selectedModel == null) return const SizedBox();
@@ -152,7 +253,7 @@ class _HomePageState extends State<HomePage> {
                       });
                     },
                   ),
-          ),
+                  ),
         ),
       ],
     );

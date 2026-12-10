@@ -11,6 +11,9 @@ class TemplateLoader {
     final templates = [
       'assets/reference_models/gp_basic_vpc.json',
       'assets/reference_models/gp_cloud_storage.json',
+      'assets/reference_models/gp_high_availability_web.json',
+      'assets/reference_models/gp_secure_data_warehouse.json',
+      'assets/reference_models/gp_edge_computing_node.json',
     ];
 
     List<Template> loadedTemplates = [];

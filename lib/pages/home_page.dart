@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:sozu_tmt/models/template.dart';
-import 'package:sozu_tmt/services/template_loader.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
-import 'package:sozu_tmt/persistence/persistence_manager.dart';
+import 'package:sozu_tmt/models/template.dart';
 import 'package:sozu_tmt/pages/project_wizard_page.dart';
+import 'package:sozu_tmt/persistence/persistence_manager.dart';
+import 'package:sozu_tmt/services/template_loader.dart';
+import 'package:sozu_tmt/widgets/diagram_canvas.dart';
 
-/// The main \"One-Page\" UI for the TMT Open tool.
-/// It provides a gallery of \"Golden Path\" templates and a workspace for the selected model.
+/// The main "One-Page" UI for the TMT Open tool.
+/// Provides a gallery of "Golden Path" templates and a workspace for the selected model.
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -30,23 +31,27 @@ class _HomePageState extends State<HomePage> {
     setState(() => _isLoading = true);
     try {
       final templates = await TemplateLoader.fetchTemplates();
+      if (!mounted) return;
       setState(() {
         _templates = templates;
         _isLoading = false;
       });
     } catch (e) {
       debugPrint('Error loading templates: $e');
+      if (!mounted) return;
       setState(() => _isLoading = false);
     }
   }
 
   Future<void> _selectTemplate(Template template) async {
-    final model = template.model;
-    // Save the new model to persistence
+    final model = template.model.deepCopy();
     await PersistenceManager().saveModel(model);
-    
+    if (!mounted) return;
+
     setState(() {
       _selectedModel = model;
+      _selectedDiagramId =
+          model.diagrams.isNotEmpty ? model.diagrams.first.id : null;
       _isLoading = false;
     });
     debugPrint('Selected model: ${model.name}');
@@ -54,23 +59,53 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _startWizard() async {
     if (!mounted) return;
-    Navigator.push(
+    final createdModel = await Navigator.push<SozuModel>(
       context,
       MaterialPageRoute(builder: (context) => const ProjectWizardPage()),
     );
+    if (createdModel != null && mounted) {
+      await PersistenceManager().saveModel(createdModel);
+      if (!mounted) return;
+      setState(() {
+        _selectedModel = createdModel;
+        _selectedDiagramId = createdModel.diagrams.isNotEmpty
+            ? createdModel.diagrams.first.id
+            : null;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sozu TMT Open'),
+        title: Text(
+          _selectedModel != null
+              ? 'Sozu TMT Open — ${_selectedModel!.name}'
+              : 'Sozu TMT Open',
+        ),
+        leading: _selectedModel != null
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Back to Templates',
+                onPressed: () {
+                  setState(() {
+                    _selectedModel = null;
+                    _selectedDiagramId = null;
+                  });
+                },
+              )
+            : null,
         actions: [
           if (_selectedModel != null)
             IconButton(
               icon: const Icon(Icons.save),
+              tooltip: 'Save Model',
               onPressed: () async {
-                await PersistenceManager().saveModel(_selectedModel!);
+                final model = _selectedModel;
+                if (model == null) return;
+                await PersistenceManager().saveModel(model);
+                if (!context.mounted) return;
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Model saved successfully')),
                 );
@@ -98,11 +133,11 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Let\'s build your model. Choose a path below to get started.',
+            "Let's build your model. Choose a path below to get started.",
             style: TextStyle(fontSize: 16, color: Colors.grey),
           ),
           const SizedBox(height: 32),
-          
+
           // Featured Section
           const Text(
             'Featured Starter Kits',
@@ -110,9 +145,9 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(height: 16),
           _buildFeaturedTemplates(),
-          
+
           const Divider(height: 48),
-          
+
           // Wizard Section
           const Text(
             'Need a custom path?',
@@ -134,7 +169,7 @@ class _HomePageState extends State<HomePage> {
               foregroundColor: Colors.white,
             ),
           ),
-          
+
           const SizedBox(height: 48),
           const Text(
             'Explore All Templates',
@@ -148,9 +183,13 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildFeaturedTemplates() {
-    // Look for specific templates to feature
-    final featuredIds = ['gp-high-availability-web', 'gp-secure-data-warehouse', 'gp-edge-computing-node'];
-    final featured = _templates.where((t) => featuredIds.contains(t.id)).toList();
+    const featuredIds = {
+      'gp-high-availability-web',
+      'gp-secure-data-warehouse',
+      'gp-edge-computing-node',
+    };
+    final featured =
+        _templates.where((t) => featuredIds.contains(t.id)).toList();
 
     return Wrap(
       spacing: 16,
@@ -162,15 +201,27 @@ class _HomePageState extends State<HomePage> {
             width: 300,
             padding: const EdgeInsets.all(16),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(template.name, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(
+                  template.name,
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 8),
-                Text(template.description, maxLines: 3, overflow: TextOverflow.ellipsis),
-                const Spacer(),
-                TextButton(
-                  onPressed: () => _selectTemplate(template),
-                  child: const Text('Select Template'),
+                Text(
+                  template.description,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => _selectTemplate(template),
+                    child: const Text('Select Template'),
+                  ),
                 ),
               ],
             ),
@@ -181,8 +232,16 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildTemplateGallery() {
+    if (_templates.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('No templates available.'),
+      );
+    }
+
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       itemCount: _templates.length,
       itemBuilder: (context, index) {
         final template = _templates[index];
@@ -199,11 +258,18 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  String? _selectedDiagramId;
-
   Widget _buildWorkspace() {
-    if (_selectedModel == null) return const SizedBox();
-    
+    final model = _selectedModel;
+    if (model == null) return const SizedBox.shrink();
+
+    Diagram? activeDiagram;
+    if (_selectedDiagramId != null) {
+      activeDiagram = model.diagramById(_selectedDiagramId!);
+    }
+    if (activeDiagram == null && model.diagrams.isNotEmpty) {
+      activeDiagram = model.diagrams.first;
+    }
+
     return Row(
       children: [
         // Sidebar - Diagram Navigation
@@ -214,17 +280,21 @@ class _HomePageState extends State<HomePage> {
             children: [
               const Padding(
                 padding: EdgeInsets.all(16),
-                child: Text('Diagrams', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                child: Text(
+                  'Diagrams',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
               ),
               Expanded(
                 child: ListView.builder(
-                  itemCount: _selectedModel!.diagrams.length,
+                  itemCount: model.diagrams.length,
                   itemBuilder: (context, index) {
-                    final diagram = _selectedModel!.diagrams[index];
+                    final diagram = model.diagrams[index];
                     return ListTile(
                       title: Text(diagram.name),
-                      selected: _selectedDiagramId == diagram.id,
-                      onTap: () => setState(() => _selectedDiagramId = diagram.id),
+                      selected: activeDiagram?.id == diagram.id,
+                      onTap: () =>
+                          setState(() => _selectedDiagramId = diagram.id),
                     );
                   },
                 ),
@@ -236,24 +306,24 @@ class _HomePageState extends State<HomePage> {
         Expanded(
           child: Container(
             color: Colors.white,
-            child: _selectedDiagramId == null
-                ? Center(
+            child: activeDiagram == null
+                ? const Center(
                     child: Text('Select a diagram from the sidebar to begin'),
                   )
-                : DiagramCanvas(
-                    diagram: _selectedModel!.diagrams.firstWhere(
-                      (d) => d.id == _selectedDiagramId!,
-                      orElse: () => _selectedModel!.diagrams.first,
-                    ),
-                    onFlowCreated: (flow) {
-                      setState(() {
-                        _selectedModel!.diagrams.firstWhere(
-                          (d) => d.id == _selectedDiagramId!,
-                        ).flows.add(flow);
-                      });
+                : Builder(
+                    builder: (_) {
+                      final diagram = activeDiagram!;
+                      return DiagramCanvas(
+                        diagram: diagram,
+                        onFlowCreated: (flow) {
+                          setState(() {
+                            diagram.flows.add(flow);
+                          });
+                        },
+                      );
                     },
                   ),
-                  ),
+          ),
         ),
       ],
     );

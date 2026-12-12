@@ -7,63 +7,64 @@
     "humanId": "gp-edge-computing-node",
     "name": "Edge Node",
     "description": "Localized processing unit with data synchronization to central cloud.",
-    "classification": [0],
+    "classification": 0,
     "diagrams": [
       {
         "id": "d1",
         "name": "Edge Topology",
         "description": "",
+        "classification": 0,
         "nodes": [
           {
             "id": "n1",
             "type": "server",
             "name": "Local Processing Unit",
+            "description": "",
             "x": 100.0,
             "y": 100.0,
-            "dataClassification": [0],
-            "dataProvenance": "",
-            "dataSensitivity": "",
-            "authorizedUsers": "",
-            "custom": "{}"
-          },
-          {
-            "id": "n2",
-            "type": "boundary",
-            "name": "Edge Location",
-            "x": 50.0,
-            "y": 50.0,
-            "dataClassification": [0],
-            "dataProvenance": "",
-            "dataSensitivity": "",
-            "authorizedUsers": "",
-            "custom": "{}"
+            "classification": 0,
+            "authorizedUsers": [],
+            "custom": {}
           },
           {
             "id": "n3",
             "type": "server",
             "name": "Cloud Sync Gateway",
+            "description": "",
             "x": 500.0,
             "y": 100.0,
-            "dataClassification": [0],
-            "dataProvenance": "",
-            "dataSensitivity": "",
-            "authorizedUsers": "",
-            "custom": "{}"
+            "classification": 0,
+            "authorizedUsers": [],
+            "custom": {}
           }
         ],
         "flows": [
           {
             "id": "f1",
             "type": "dataFlow",
+            "name": "Telemetry Sync",
             "sourceNodeId": "n1",
             "targetNodeId": "n3",
             "x": 300.0,
             "y": 100.0,
             "authRequired": true,
-            "custom": "{}"
+            "classification": 0,
+            "categories": [],
+            "custom": {}
           }
         ],
-        "boundaries": [],
+        "boundaries": [
+          {
+            "id": "b1",
+            "type": "perimeter",
+            "name": "Edge Location",
+            "description": "",
+            "x": 50.0,
+            "y": 50.0,
+            "classification": 0,
+            "custom": {}
+          }
+        ],
         "containerStencils": [],
         "policies": {},
         "x": 0.0,

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:sozu_tmt/models/onboarding_models.dart';
-import 'package:sozu_tmt/models/sozu_model.dart';
+import 'package:sozu_tmt/models/template.dart';
 import 'package:sozu_tmt/services/onboarding/project_wizard_service.dart';
-import 'package:sozu_tmt/services/template_loader.dart';
 
 /// A page for the guided Project Wizard.
+/// Returns the created [SozuModel] via [Navigator.pop] upon completion.
 class ProjectWizardPage extends StatefulWidget {
   const ProjectWizardPage({super.key});
 
@@ -25,8 +25,12 @@ class _ProjectWizardPageState extends State<ProjectWizardPage> {
 
   Future<void> _initWizard() async {
     setState(() => _isLoading = true);
-    _templates = await _wizardService.initialize();
-    setState(() => _isLoading = false);
+    final templates = await _wizardService.initialize();
+    if (!mounted) return;
+    setState(() {
+      _templates = templates;
+      _isLoading = false;
+    });
   }
 
   @override
@@ -41,9 +45,9 @@ class _ProjectWizardPageState extends State<ProjectWizardPage> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _wizardService.session.currentStep == WizardStep.goalSelection
+          : _wizardService.currentStep == WizardStep.goalSelection
               ? _buildGoalSelection()
-              : _wizardService.session.currentStep == WizardStep.templateSelection
+              : _wizardService.currentStep == WizardStep.templateSelection
                   ? _buildTemplateSelection()
                   : _buildCompletionPage(),
     );
@@ -52,21 +56,23 @@ class _ProjectWizardPageState extends State<ProjectWizardPage> {
   Widget _buildGoalSelection() {
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
+        const Padding(
+          padding: EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Step 1: Define Your Goal',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Mentor Note: "Start by identifying the primary objective of your project. " "A clear goal ensures that the resulting model is focused and useful for identifying relevant risks."',
-                style: TextStyle(color: Colors.blueGrey, fontStyle: FontStyle.italic),
+              SizedBox(height: 8),
+              Text(
+                'Mentor Note: "Start by identifying the primary objective of your project. '
+                'A clear goal ensures that the resulting model is focused and useful for identifying relevant risks."',
+                style: TextStyle(
+                    color: Colors.blueGrey, fontStyle: FontStyle.italic),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
             ],
           ),
         ),
@@ -83,8 +89,9 @@ class _ProjectWizardPageState extends State<ProjectWizardPage> {
                   subtitle: Text(goal.description),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
-                    _wizardService.selectGoal(goal);
-                    setState(() {});
+                    setState(() {
+                      _wizardService.selectGoal(goal);
+                    });
                   },
                 ),
               );
@@ -98,21 +105,23 @@ class _ProjectWizardPageState extends State<ProjectWizardPage> {
   Widget _buildTemplateSelection() {
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.all(16),
+        const Padding(
+          padding: EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Step 2: Select a Template',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Mentor Note: "Think of templates as architectural blueprints. " "They provide a baseline for your infrastructure, allowing you to focus on the unique details of your specific implementation."',
-                style: TextStyle(color: Colors.blueGrey, fontStyle: FontStyle.italic),
+              SizedBox(height: 8),
+              Text(
+                'Mentor Note: "Think of templates as architectural blueprints. '
+                'They provide a baseline for your infrastructure, allowing you to focus on the unique details of your specific implementation."',
+                style: TextStyle(
+                    color: Colors.blueGrey, fontStyle: FontStyle.italic),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
             ],
           ),
         ),
@@ -127,17 +136,16 @@ class _ProjectWizardPageState extends State<ProjectWizardPage> {
                 child: ListTile(
                   title: Text(template.name),
                   subtitle: Text(template.description),
-                  trailing: const Icon(Icons.check_circle, color: Colors.green),
+                  trailing:
+                      const Icon(Icons.check_circle, color: Colors.green),
                   onTap: () async {
-                    final model = await _wizardService.selectTemplate(template.id);
-                    if (mounted) {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => _WorkspacePage(model: model),
-                        ),
-                      );
-                    }
+                    setState(() => _isLoading = true);
+                    await _wizardService.selectTemplate(
+                      template.id,
+                      availableTemplates: _templates,
+                    );
+                    if (!mounted) return;
+                    setState(() => _isLoading = false);
                   },
                 ),
               );
@@ -149,42 +157,35 @@ class _ProjectWizardPageState extends State<ProjectWizardPage> {
   }
 
   Widget _buildCompletionPage() {
+    final model = _wizardService.session.finalModel;
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.check_circle, size: 80, color: Colors.green),
-          const SizedBox(height: 16),
-          const Text(
-            'Wizard Completed',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Mentor Note: "Congratulations! You now have a foundational Sozu model. " "Next, explore the diagrams to identify attack surfaces, or use the validation engine to check against organizational policies."',
-            style: TextStyle(color: Colors.blueGrey, fontStyle: FontStyle.italic),
-          ),
-          const SizedBox(height: 32),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Go to Workspace'),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.check_circle, size: 80, color: Colors.green),
+            const SizedBox(height: 16),
+            Text(
+              'Wizard Completed${model != null ? ': ${model.name}' : ''}',
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Mentor Note: "Congratulations! You now have a foundational Sozu model. '
+              'Next, explore the diagrams to identify attack surfaces, or use the validation engine to check against organizational policies."',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: Colors.blueGrey, fontStyle: FontStyle.italic),
+            ),
+            const SizedBox(height: 32),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, model),
+              child: const Text('Go to Workspace'),
+            ),
+          ],
+        ),
       ),
-    );
-  }
-}
-
-/// A dummy workspace page to represent the result of the wizard.
-class _WorkspacePage extends StatelessWidget {
-  final SozuModel model;
-  const _WorkspacePage({required this.model});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(model.name)),
-      body: Center(child: Text('Welcome to your workspace: ${model.name}')),
     );
   }
 }

@@ -7,63 +7,64 @@
     "humanId": "gp-basic-vpc",
     "name": "Basic VPC",
     "description": "Standard VPC",
-    "classification": [0],
+    "classification": 0,
     "diagrams": [
       {
         "id": "d1",
         "name": "Network Topology",
         "description": "",
+        "classification": 0,
         "nodes": [
-          {
-            "id": "n1",
-            "type": "boundary",
-            "name": "VPC Boundary",
-            "x": 0.0,
-            "y": 0.0,
-            "dataClassification": [0],
-            "dataProvenance": "",
-            "dataSensitivity": "",
-            "authorizedUsers": "",
-            "custom": "{}"
-          },
           {
             "id": "n2",
             "type": "server",
             "name": "Public Gateway",
+            "description": "",
             "x": 100.0,
             "y": 100.0,
-            "dataClassification": [0],
-            "dataProvenance": "",
-            "dataSensitivity": "",
-            "authorizedUsers": "",
-            "custom": "{}"
+            "classification": 0,
+            "authorizedUsers": [],
+            "custom": {}
           },
           {
             "id": "n3",
-            "type": "server",
+            "type": "database",
             "name": "Private DB",
+            "description": "",
             "x": 300.0,
             "y": 300.0,
-            "dataClassification": [0],
-            "dataProvenance": "",
-            "dataSensitivity": "",
-            "authorizedUsers": "",
-            "custom": "{}"
+            "classification": 0,
+            "authorizedUsers": [],
+            "custom": {}
           }
         ],
         "flows": [
           {
             "id": "f1",
             "type": "dataFlow",
+            "name": "Gateway to DB",
             "sourceNodeId": "n2",
             "targetNodeId": "n3",
             "x": 150.0,
             "y": 150.0,
-            "authRequired": false,
-            "custom": "{}"
+            "authRequired": true,
+            "classification": 0,
+            "categories": [],
+            "custom": {}
           }
         ],
-        "boundaries": [],
+        "boundaries": [
+          {
+            "id": "b1",
+            "type": "perimeter",
+            "name": "VPC Boundary",
+            "description": "",
+            "x": 0.0,
+            "y": 0.0,
+            "classification": 0,
+            "custom": {}
+          }
+        ],
         "containerStencils": [],
         "policies": {},
         "x": 0.0,

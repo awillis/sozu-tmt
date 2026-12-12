@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
+import 'package:sozu_tmt/pages/home_page.dart';
 import 'package:sozu_tmt/persistence/persistence_manager.dart';
-import 'package:sozu_tmt/persistence/web_lite_provider.dart';
+import 'package:sozu_tmt/persistence/platform_persistence.dart';
 
 void main() {
-  if (kIsWeb) {
-    PersistenceManager.initialize(WebLiteProvider());
-  }
+  WidgetsFlutterBinding.ensureInitialized();
+  PersistenceManager.initialize(createPlatformPersistenceProvider());
   runApp(const SozuTmtApp());
 }
 
@@ -18,13 +17,10 @@ class SozuTmtApp extends StatelessWidget {
     return MaterialApp(
       title: 'Sozu TMT Open',
       theme: ThemeData(
-        primarySwatch: Colors.blue,
+        colorSchemeSeed: Colors.blue,
         useMaterial3: true,
       ),
-      home: const Scaffold(
-        appBar: AppBar(title: Text('Sozu TMT Open')),
-        body: Center(child: Text('Welcome to the TMT Open Audit Tool')),
-      ),
+      home: const HomePage(),
     );
   }
 }

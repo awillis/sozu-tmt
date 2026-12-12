@@ -1,42 +1,45 @@
 import 'package:sozu_tmt/models/sozu_model.dart';
+import 'package:sozu_tmt/services/sozu_core_bridge.dart';
 
-/// Service for validating the integrity of Sozu diagrams against Rego-based policies.
-/// In a production environment, this would interface with a Rego engine (e.g., OPA).
+/// Service for validating the structural integrity of Sozu diagrams.
+/// Delegates to `sozu-core` (`validate_diagram_json`) when the native/WASM bridge
+/// is loaded, with a pure-Dart fallback for headless test environments.
 class PolicyValidator {
-  /// Validates a diagram and returns a list of error messages.
-  /// Currently simulates Rego validation for the 'vpc_integrity' policy.
+  /// Validates a diagram and returns human-readable error messages.
   static List<String> validate(Diagram diagram) {
-    List<String> errors = [];
-    
-    // Example: vpc_integrity validation
-    // Logic: "Ensure that every VPC has at least one subnet."
-    // We can infer subnets from nodes of type 'client' or 'server' in a VPC boundary.
-    
-    // For now, we'll just provide the structure. 
-    // Future work: Integrate actual Rego evaluation here.
-    
-    errors.addAll(validateConnections(diagram));
-    
-    return errors;
+    final bridge = SozuCoreBridge.instance;
+    if (bridge.isAvailable) {
+      return bridge.validateDiagram(diagram).map((i) => i.message).toList();
+    }
+    return validateConnections(diagram);
   }
 
-
-  /// Specifically validates connection integrity.
+  /// Local structural fallback validating connection endpoints and dangling references.
   static List<String> validateConnections(Diagram diagram) {
-    List<String> errors = [];
-    
-    for (var flow in diagram.flows) {
-      if (flow.sourceNodeId == null || flow.sourceNodeId.isEmpty) {
-        errors.add('Flow ${flow.id} is missing a source node.');
+    final errors = <String>[];
+    final nodeIds = diagram.nodes.map((n) => n.id).toSet();
+
+    for (final flow in diagram.flows) {
+      final src = flow.sourceNodeId?.trim() ?? '';
+      final dst = flow.targetNodeId?.trim() ?? '';
+
+      if (src.isEmpty) {
+        errors.add("Flow '${flow.id}' is missing a source node.");
+      } else if (!nodeIds.contains(src)) {
+        errors.add("Flow '${flow.id}' references unknown source node '$src'.");
       }
-      if (flow.targetNodeId == null || flow.targetNodeId.isEmpty) {
-        errors.add('Flow ${flow.id} is missing a target node.');
+
+      if (dst.isEmpty) {
+        errors.add("Flow '${flow.id}' is missing a target node.");
+      } else if (!nodeIds.contains(dst)) {
+        errors.add("Flow '${flow.id}' references unknown target node '$dst'.");
       }
-      if (flow.type == null || flow.type.isEmpty) {
-        errors.add('Flow ${flow.id} is missing a flow type.');
+
+      if (src.isNotEmpty && src == dst) {
+        errors.add("Flow '${flow.id}' cannot connect node '$src' to itself.");
       }
     }
-    
+
     return errors;
   }
 }

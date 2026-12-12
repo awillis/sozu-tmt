@@ -1,100 +1,59 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:isolate';
-import 'package:flutter/foundation.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
-import 'package:sozu_tmt/services/rego_evaluator.dart';
 import 'package:sozu_tmt/services/feedback_manager.dart';
+import 'package:sozu_tmt/services/policy_validator.dart';
+import 'package:sozu_tmt/services/rego_evaluator.dart';
+import 'package:sozu_tmt/services/validation_engine.dart';
 
-/// Message protocol for communication between the main isolate and the
-/// validation worker isolate.
-enum IsolateMessageType {
-  validate,
-  result,
-}
-
-class IsolateMessage {
-  final IsolateMessageType type;
-  final String? diagramJson;
-  final String? errorMessage;
-
-  const IsolateMessage({
-    required this.type,
-    this.diagramJson,
-    this.errorMessage,
-  });
-}
-
-/// A desktop implementation of the validation engine using Isolates.
-/// Spawns a background Isolate for validation to keep the UI responsive.
+/// Desktop implementation of [ValidationEngine] using Dart Isolates backed by `sozu-ffi`.
 class DesktopValidationEngine implements ValidationEngine {
-  final RegoEvaluator _evaluator = RegoEvaluator();
-  Isolate? _validationIsolate;
-  ReceivePort? _receivePort;
-  StreamController<IsolateMessage> _messageController =
-      StreamController<IsolateMessage>.broadcast();
+  final RegoEvaluator _evaluator;
+  bool _disposed = false;
 
-  /// Spawns a background Isolate for validation.
-  Future<void> _ensureIsolate() async {
-    if (_validationIsolate != null) return;
-
-    _receivePort = ReceivePort();
-    _validationIsolate = await Isolate.spawn(
-      _validationEntry,
-      {'port': _receivePort!.sendPort, 'diagram': _evaluator.evaluate_dummy_input()}, // Dummy for now
-    );
-
-    _receivePort?.listen((message) {
-      if (message is IsolateMessage && message.type == IsolateMessageType.result) {
-        _messageController.add(message);
-      }
-    });
-  }
-
-  /// Placeholder for isolate entry point.
-  /// In a real implementation, this would be a top-level function or a static method.
-  static void _validationEntry(SendPort sendPort) {
-    // Logic to be implemented to perform validation off-thread.
-  }
+  DesktopValidationEngine({RegoEvaluator? evaluator})
+      : _evaluator = evaluator ?? RegoEvaluator();
 
   @override
   Future<List<String>> validate(Diagram diagram) async {
-    _ensureIsolate();
+    if (_disposed) return const [];
 
-    if (_validationIsolate == null) {
-      // Fallback: run synchronously if isolate failed to initialize.
-      return await _evaluator.evaluate(diagram);
+    final diagramJson = diagram.toJson();
+    final policies = await _evaluator.loadPolicies(diagram);
+
+    try {
+      return await Isolate.run(() {
+        final isolatedDiagram = Diagram.fromJson(diagramJson);
+        final regoErrors = RegoEvaluator.evaluateSync(isolatedDiagram, policies);
+        final structuralErrors = PolicyValidator.validate(isolatedDiagram);
+        return {...regoErrors, ...structuralErrors}.toList();
+      }).timeout(
+        const Duration(seconds: 30),
+        onTimeout: () => _runFallback(diagram, policies),
+      );
+    } catch (_) {
+      return _runFallback(diagram, policies);
     }
+  }
 
-    final completer = Completer<List<String>>();
-
-    _messageController.stream.listen((message) {
-      if (message.type == IsolateMessageType.result) {
-        completer.complete(message.errorMessage != null ? [message.errorMessage!] : []);
-      }
-    });
-
-    _messageController.add(IsolateMessage(
-      type: IsolateMessageType.validate,
-      diagramJson: jsonEncode(diagram.toJson()),
-    ));
-
-    return completer.future.timeout(
-      const Duration(seconds: 30),
-      onTimeout: () => _evaluator.evaluate(diagram),
-    );
+  List<String> _runFallback(Diagram diagram, Map<String, String> policies) {
+    final regoErrors = RegoEvaluator.evaluateSync(diagram, policies);
+    final structuralErrors = PolicyValidator.validate(diagram);
+    return {...regoErrors, ...structuralErrors}.toList();
   }
 
   @override
   Future<List<MentorMessage>> validateWithFeedback(Diagram diagram) async {
+    final violations = await _evaluator.evaluateStructured(diagram);
+    if (violations.isNotEmpty) {
+      return FeedbackManager().getMentorMessagesFromViolations(violations);
+    }
     final rawErrors = await validate(diagram);
-    final feedbackManager = FeedbackManager();
-    return feedbackManager.getMentorMessages(rawErrors);
+    return FeedbackManager().getMentorMessages(rawErrors);
   }
 
   @override
   void dispose() {
-    _validationIsolate?.kill();
-    _messageController.close();
+    _disposed = true;
   }
 }

@@ -7,7 +7,7 @@ class Template {
   final String description;
   final SozuModel model;
 
-  Template({
+  const Template({
     required this.id,
     required this.name,
     required this.description,
@@ -16,10 +16,12 @@ class Template {
 
   factory Template.fromJson(Map<String, dynamic> json) {
     return Template(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      description: json['description'] as String?,
-      model: SozuModel.fromJson(json['model'] as Map<String, dynamic>),
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] as String?) ?? '',
+      description: (json['description'] as String?) ?? '',
+      model: SozuModel.fromJson(
+        Map<String, dynamic>.from(json['model'] as Map),
+      ),
     );
   }
 

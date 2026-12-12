@@ -1,27 +1,20 @@
+import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
-import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
 import 'package:path/path.dart';
-import '../models/sozu_model.dart';
-import 'farm_hash.dart';
-import 'persistence_provider.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
+import 'package:sozu_tmt/models/data_classification.dart';
+import 'package:sozu_tmt/models/sozu_model.dart';
+import 'package:sozu_tmt/persistence/farm_hash.dart';
+import 'package:sozu_tmt/persistence/persistence_provider.dart';
 
-/// SQLite implementation of the PersistenceProvider.
+/// SQLite implementation of [PersistenceProvider] for desktop platforms.
 class SQLiteProvider implements PersistenceProvider {
-  static final SQLiteProvider _instance = SQLiteProvider();
+  static final SQLiteProvider _instance = SQLiteProvider._internal();
   factory SQLiteProvider() => _instance;
-  SQLiteProvider._();
+  SQLiteProvider._internal();
 
   Database? _database;
-  final String dbPath;
-
-  SQLiteProvider._() {
-    final dbDir = Directory(getApplicationDocumentsDirectory().path);
-    if (!dbDir.existsSync()) {
-      dbDir.createSync(recursive: true);
-    }
-    dbPath = join(dbDir.path, 'sozu.db');
-  }
 
   Future<Database> get database async {
     if (_database != null) return _database!;
@@ -31,105 +24,129 @@ class SQLiteProvider implements PersistenceProvider {
 
   Future<Database> _initDatabase() async {
     sqfliteFfiInit();
-    var db = await openDatabase(
+    databaseFactory = databaseFactoryFfi;
+
+    final appDir = await getApplicationDocumentsDirectory();
+    final dbDir = Directory(appDir.path);
+    if (!dbDir.existsSync()) {
+      dbDir.createSync(recursive: true);
+    }
+    final dbPath = join(dbDir.path, 'sozu.db');
+
+    return openDatabase(
       dbPath,
       version: 1,
-      onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 1) {
-          await db.execute('''
-            CREATE TABLE IF NOT EXISTS models (
-              id INTEGER PRIMARY KEY,
-              human_id TEXT UNIQUE,
-              name TEXT,
-              description TEXT
-            );
-          '));
-          await db.execute('''
-            CREATE TABLE IF NOT EXISTS diagrams (
-              id INTEGER PRIMARY KEY,
-              model_id INTEGER,
-              human_id TEXT UNIQUE,
-              name TEXT,
-              description TEXT,
-              FOREIGN KEY(model_id) REFERENCES models(id) ON DELETE CASCADE
-            );
-          '));
-          await db.execute('''
-            CREATE TABLE IF NOT EXISTS nodes (
-              id INTEGER PRIMARY KEY,
-              human_id TEXT UNIQUE,
-              diagram_id INTEGER,
-              type TEXT,
-              name TEXT,
-              description TEXT,
-              data_classification TEXT,
-              data_provenance TEXT,
-              data_sensitivity TEXT,
-              authorized_users TEXT,
-              x REAL,
-              y REAL,
-              custom TEXT,
-              FOREIGN KEY(diagram_id) REFERENCES diagrams(id) ON DELETE CASCADE
-            );
-          '));
-          await db.execute('''
-            CREATE TABLE IF NOT EXISTS flows (
-              id INTEGER PRIMARY KEY,
-              human_id TEXT UNIQUE,
-              diagram_id INTEGER,
-              type TEXT,
-              name TEXT,
-              description TEXT,
-              source_node_id TEXT,
-              target_node_id TEXT,
-              auth_required INTEGER,
-              x REAL,
-              y REAL,
-              custom TEXT,
-              FOREIGN KEY(diagram_id) REFERENCES diagrams(id) ON DELETE CASCADE
-            );
-          '));
-          await db.execute('''
-            CREATE TABLE IF NOT EXISTS boundaries (
-              id INTEGER PRIMARY KEY,
-              diagram_id INTEGER,
-              type TEXT,
-              name TEXT,
-              description TEXT,
-              boundary_type TEXT,
-              x REAL,
-              y REAL,
-              custom TEXT,
-              FOREIGN KEY(diagram_id) REFERENCES diagrams(id) ON DELETE CASCADE
-            );
-          '));
-          await db.execute('''
-            CREATE TABLE IF NOT EXISTS container_stencils (
-              id INTEGER PRIMARY KEY,
-              diagram_id INTEGER,
-              name TEXT,
-              description TEXT,
-              target_diagram_id TEXT,
-              custom TEXT,
-              FOREIGN KEY(diagram_id) REFERENCES diagrams(id) ON DELETE CASCADE
-            );
-          '));
-        }
+      onCreate: (db, version) async {
+        await _createSchema(db);
       },
     );
-    return db;
+  }
+
+  Future<void> _createSchema(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS models (
+        id INTEGER PRIMARY KEY,
+        human_id TEXT UNIQUE,
+        name TEXT,
+        description TEXT,
+        classification INTEGER DEFAULT 0
+      );
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS diagrams (
+        id INTEGER PRIMARY KEY,
+        model_id INTEGER,
+        human_id TEXT UNIQUE,
+        name TEXT,
+        description TEXT,
+        x REAL DEFAULT 0,
+        y REAL DEFAULT 0,
+        z REAL DEFAULT 0,
+        FOREIGN KEY(model_id) REFERENCES models(id) ON DELETE CASCADE
+      );
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS nodes (
+        id INTEGER PRIMARY KEY,
+        human_id TEXT UNIQUE,
+        diagram_id INTEGER,
+        type TEXT,
+        name TEXT,
+        description TEXT,
+        classification INTEGER DEFAULT 0,
+        authorized_users TEXT,
+        x REAL,
+        y REAL,
+        custom TEXT,
+        FOREIGN KEY(diagram_id) REFERENCES diagrams(id) ON DELETE CASCADE
+      );
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS flows (
+        id INTEGER PRIMARY KEY,
+        human_id TEXT UNIQUE,
+        diagram_id INTEGER,
+        type TEXT,
+        name TEXT,
+        description TEXT,
+        source_node_id TEXT,
+        target_node_id TEXT,
+        auth_required INTEGER,
+        x REAL,
+        y REAL,
+        custom TEXT,
+        FOREIGN KEY(diagram_id) REFERENCES diagrams(id) ON DELETE CASCADE
+      );
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS boundaries (
+        id INTEGER PRIMARY KEY,
+        human_id TEXT UNIQUE,
+        diagram_id INTEGER,
+        type TEXT,
+        name TEXT,
+        description TEXT,
+        x REAL,
+        y REAL,
+        custom TEXT,
+        FOREIGN KEY(diagram_id) REFERENCES diagrams(id) ON DELETE CASCADE
+      );
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS container_stencils (
+        id INTEGER PRIMARY KEY,
+        human_id TEXT UNIQUE,
+        diagram_id INTEGER,
+        type TEXT,
+        name TEXT,
+        description TEXT,
+        target_diagram_id TEXT,
+        x REAL,
+        y REAL,
+        custom TEXT,
+        FOREIGN KEY(diagram_id) REFERENCES diagrams(id) ON DELETE CASCADE
+      );
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS settings (
+        key TEXT PRIMARY KEY,
+        value TEXT
+      );
+    ''');
   }
 
   @override
   Future<int> saveModel(SozuModel model) async {
     final db = await database;
-    final id = FarmHash.hash64(model.id);
+    final id = FarmHash.hash64(model.humanId);
     await db.insert(
       'models',
       {
         'id': id,
+        'human_id': model.humanId,
         'name': model.name,
         'description': model.description,
+        'classification': model.classification.value,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
@@ -141,21 +158,22 @@ class SQLiteProvider implements PersistenceProvider {
     final db = await database;
     final result = await db.query(
       'models',
-      where: 'id = ?',
-      whereArgs: [int.parse(humanId)],
+      where: 'human_id = ?',
+      whereArgs: [humanId],
     );
-
 
     if (result.isEmpty) return null;
 
     final row = result.first;
     final modelId = row['id'] as int;
-    final diagrams = await loadDiagrams(modelId.toString());
+    final diagrams = await loadDiagrams(modelId);
 
     return SozuModel(
-      id: humanId,
-      name: row['name'] as String,
+      dbId: modelId,
+      humanId: (row['human_id'] as String?) ?? humanId,
+      name: (row['name'] as String?) ?? '',
       description: row['description'] as String?,
+      classification: DataClassification((row['classification'] as int?) ?? 0),
       diagrams: diagrams,
     );
   }
@@ -163,67 +181,82 @@ class SQLiteProvider implements PersistenceProvider {
   @override
   Future<List<SozuModel>> getAllModels() async {
     final db = await database;
-    final query = await db.query('models');
-    return query.map((m) => SozuModel(
-      id: m['human_id'] as String,
-      name: m['name'] as String,
-      description: m['description'] as String?,
-      diagrams: [],
-    )).toList();
+    final rows = await db.query('models');
+    return rows.map((m) {
+      return SozuModel(
+        dbId: (m['id'] as int?) ?? 0,
+        humanId: (m['human_id'] as String?) ?? '',
+        name: (m['name'] as String?) ?? '',
+        description: m['description'] as String?,
+        classification: DataClassification((m['classification'] as int?) ?? 0),
+      );
+    }).toList();
   }
 
   @override
   Future<void> saveSettings(Map<String, dynamic> settings) async {
-    // Not implemented in original DatabaseService
+    final db = await database;
+    await db.insert(
+      'settings',
+      {'key': 'app_settings', 'value': jsonEncode(settings)},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   @override
   Future<Map<String, dynamic>?> loadSettings() async {
-    // Not implemented in original DatabaseService
-    return null;
+    final db = await database;
+    final rows = await db.query(
+      'settings',
+      where: 'key = ?',
+      whereArgs: ['app_settings'],
+    );
+    if (rows.isEmpty) return null;
+    final raw = rows.first['value'] as String?;
+    if (raw == null) return null;
+    return Map<String, dynamic>.from(jsonDecode(raw) as Map);
   }
 
   @override
   Future<void> deleteModel(String humanId) async {
     final db = await database;
-    await db.delete('models', where: 'id = ?', whereArgs: [int.parse(humanId)]);
+    await db.delete('models', where: 'human_id = ?', whereArgs: [humanId]);
   }
 
   @override
   Future<void> dispose() async {
-    // Not implemented in original DatabaseService
+    await _database?.close();
+    _database = null;
   }
 
-  // Helpers for PersistenceManager (Internal to this provider for now)
-  Future<List<Diagram>> loadDiagrams(String modelId) async {
+  Future<List<Diagram>> loadDiagrams(int modelId) async {
     final db = await database;
     final query = await db.query(
       'diagrams',
       where: 'model_id = ?',
-      whereArgs: [int.parse(modelId)],
+      whereArgs: [modelId],
     );
-    
-    List<Diagram> diagrams = [];
-    for (var row in query) {
+
+    final diagrams = <Diagram>[];
+    for (final row in query) {
       final diagramId = row['id'] as int;
-      final humanId = row['human_id'] as String;
+      final humanId = (row['human_id'] as String?) ?? diagramId.toString();
       final nodes = await loadNodes(diagramId);
       final flows = await loadFlows(diagramId);
       final boundaries = await loadBoundaries(diagramId);
       final containerStencils = await loadContainerStencils(diagramId);
-      
+
       diagrams.add(Diagram(
         id: humanId,
-        name: row['name'] as String,
-        description: row['description'] as String?,
+        name: (row['name'] as String?) ?? '',
+        description: (row['description'] as String?) ?? '',
         nodes: nodes,
         flows: flows,
         boundaries: boundaries,
         containerStencils: containerStencils,
-        policies: {},
-        x: 0.0,
-        y: 0.0,
-        z: 0.0,
+        x: (row['x'] as num?)?.toDouble() ?? 0.0,
+        y: (row['y'] as num?)?.toDouble() ?? 0.0,
+        z: (row['z'] as num?)?.toDouble() ?? 0.0,
       ));
     }
     return diagrams;
@@ -231,78 +264,82 @@ class SQLiteProvider implements PersistenceProvider {
 
   Future<List<NodeStencil>> loadNodes(int diagramId) async {
     final db = await database;
-    final query = await db.query(
+    final rows = await db.query(
       'nodes',
       where: 'diagram_id = ?',
       whereArgs: [diagramId],
     );
-    return (query as List).map((row) => NodeStencil.fromJson(row as Map<String, dynamic>)).toList();
+    return rows.map((row) => NodeStencil.fromJson(row)).toList();
   }
 
   Future<List<FlowStencil>> loadFlows(int diagramId) async {
     final db = await database;
-    final query = await db.query(
+    final rows = await db.query(
       'flows',
       where: 'diagram_id = ?',
       whereArgs: [diagramId],
     );
-    return (query as List).map((row) => FlowStencil.fromJson(row as Map<String, dynamic>)).toList();
+    return rows.map((row) => FlowStencil.fromJson(row)).toList();
   }
 
   Future<List<BoundaryStencil>> loadBoundaries(int diagramId) async {
     final db = await database;
-    final query = await db.query(
+    final rows = await db.query(
       'boundaries',
       where: 'diagram_id = ?',
       whereArgs: [diagramId],
     );
-    return (query as List).map((row) => BoundaryStencil.fromJson(row as Map<String, dynamic>)).toList();
+    return rows.map((row) => BoundaryStencil.fromJson(row)).toList();
   }
 
   Future<List<ContainerStencil>> loadContainerStencils(int diagramId) async {
     final db = await database;
-    final query = await db.query(
+    final rows = await db.query(
       'container_stencils',
       where: 'diagram_id = ?',
       whereArgs: [diagramId],
     );
-    return (query as List).map((row) => ContainerStencil.fromJson(row as Map<String, dynamic>)).toList();
+    return rows.map((row) => ContainerStencil.fromJson(row)).toList();
   }
 
-  // Helper for high-level operations in PersistenceManager
+  @override
   Future<int> saveDiagram(String modelId, Diagram diagram) async {
     final db = await database;
     final id = FarmHash.hash64(diagram.id);
+    final parsedModelId = int.tryParse(modelId) ?? FarmHash.hash64(modelId);
     await db.insert(
       'diagrams',
       {
         'id': id,
-        'model_id': int.parse(modelId),
+        'model_id': parsedModelId,
+        'human_id': diagram.id,
         'name': diagram.name,
         'description': diagram.description,
+        'x': diagram.x,
+        'y': diagram.y,
+        'z': diagram.z,
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
     return id;
   }
 
+  @override
   Future<void> saveNodes(String diagramId, List<NodeStencil> nodes) async {
     final db = await database;
-    final diagId = int.parse(diagramId);
-    for (var node in nodes) {
+    final diagId = int.tryParse(diagramId) ?? FarmHash.hash64(diagramId);
+    for (final node in nodes) {
       await db.insert(
         'nodes',
         {
           'id': FarmHash.hash64(node.id),
           'human_id': node.id,
           'diagram_id': diagId,
-          'type': node.type.toString(),
+          'type': node.type.name,
           'name': node.name,
           'description': node.description,
-          'data_classification': node.dataClassification,
-          'data_provenance': node.dataProvenance,
-          'data_sensitivity': node.dataSensitivity,
-          'authorized_users': node.authorizedUsers,
+          'classification': node.classification.value,
+          'authorized_users': node.authorizedUsers.join(','),
           'x': node.x,
           'y': node.y,
           'custom': jsonEncode(node.custom),
@@ -312,17 +349,18 @@ class SQLiteProvider implements PersistenceProvider {
     }
   }
 
+  @override
   Future<void> saveFlows(String diagramId, List<FlowStencil> flows) async {
     final db = await database;
-    final diagId = int.parse(diagramId);
-    for (var flow in flows) {
+    final diagId = int.tryParse(diagramId) ?? FarmHash.hash64(diagramId);
+    for (final flow in flows) {
       await db.insert(
         'flows',
         {
           'id': FarmHash.hash64(flow.id),
           'human_id': flow.id,
           'diagram_id': diagId,
-          'type': flow.type.toString(),
+          'type': flow.type.name,
           'name': flow.name,
           'description': flow.description,
           'source_node_id': flow.sourceNodeId,
@@ -337,22 +375,49 @@ class SQLiteProvider implements PersistenceProvider {
     }
   }
 
-  Future<void> saveBoundaries(String diagramId, List<BoundaryStencil> boundaries) async {
+  @override
+  Future<void> saveBoundaries(
+      String diagramId, List<BoundaryStencil> boundaries) async {
     final db = await database;
-    final diagId = int.parse(diagramId);
-    for (var b in boundaries) {
+    final diagId = int.tryParse(diagramId) ?? FarmHash.hash64(diagramId);
+    for (final b in boundaries) {
       await db.insert(
         'boundaries',
         {
           'id': FarmHash.hash64(b.id),
+          'human_id': b.id,
           'diagram_id': diagId,
-          'type': b.type.toString(),
+          'type': b.type.name,
           'name': b.name,
           'description': b.description,
-          'boundary_type': b.boundaryType,
           'x': b.x,
           'y': b.y,
           'custom': jsonEncode(b.custom),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+  }
+
+  @override
+  Future<void> saveContainerStencils(
+      String diagramId, List<ContainerStencil> containerStencils) async {
+    final db = await database;
+    final diagId = int.tryParse(diagramId) ?? FarmHash.hash64(diagramId);
+    for (final c in containerStencils) {
+      await db.insert(
+        'container_stencils',
+        {
+          'id': FarmHash.hash64(c.id),
+          'human_id': c.id,
+          'diagram_id': diagId,
+          'type': c.type.name,
+          'name': c.name,
+          'description': c.description,
+          'target_diagram_id': c.targetDiagramId,
+          'x': c.x,
+          'y': c.y,
+          'custom': jsonEncode(c.custom),
         },
         conflictAlgorithm: ConflictAlgorithm.replace,
       );

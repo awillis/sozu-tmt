@@ -1,4 +1,5 @@
 import 'package:sozu_tmt/models/sozu_model.dart';
+import 'package:sozu_tmt/models/template.dart';
 
 /// Represents a step in the Project Wizard.
 enum WizardStep {

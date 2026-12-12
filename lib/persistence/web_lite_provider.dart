@@ -1,26 +1,19 @@
 import 'dart:convert';
 import 'package:sozu_tmt/models/sozu_model.dart';
+import 'package:sozu_tmt/persistence/farm_hash.dart';
 import 'package:sozu_tmt/persistence/persistence_provider.dart';
 
-/// LocalStorage-based implementation of PersistenceProvider for Web-Lite mode.
-/// This provides a zero-install experience for the TMT Open tool.
+/// In-memory / browser-compatible implementation of [PersistenceProvider] for Web-Lite mode.
 class WebLiteProvider implements PersistenceProvider {
-  
-  /// For now, using a simple in-memory map to simulate LocalStorage/IndexedDB.
-  /// This will be replaced with actual browser storage APIs in the next iteration.
   static final Map<String, String> _storage = {};
+  static Map<String, dynamic>? _settings;
 
   @override
   Future<int> saveModel(SozuModel model) async {
-    final modelId = FarmHash.hash64(model.id);
-    _storage[model.humanId] = jsonEncode({
-      'db_id': modelId,
-      'human_id': model.humanId,
-      'name': model.name,
-      'description': model.description,
-      'diagrams': model.diagrams.map((d) => d.toJson()).toList(),
-      'classification': model.classification.toMap(),
-    });
+    final modelId = FarmHash.hash64(model.humanId);
+    final payload = model.toJson();
+    payload['dbId'] = modelId;
+    _storage[model.humanId] = jsonEncode(payload);
     return modelId;
   }
 
@@ -28,48 +21,46 @@ class WebLiteProvider implements PersistenceProvider {
   Future<SozuModel?> loadModel(String humanId) async {
     final data = _storage[humanId];
     if (data == null) return null;
-    
+
     final map = jsonDecode(data) as Map<String, dynamic>;
     return SozuModel.fromJson(map);
   }
 
   @override
   Future<List<SozuModel>> getAllModels() async {
-    return _storage.entries.map((e) {
-      final map = jsonDecode(e.value) as Map<String, dynamic>;
+    return _storage.values.map((raw) {
+      final map = jsonDecode(raw) as Map<String, dynamic>;
       return SozuModel.fromJson(map);
     }).toList();
   }
 
   @override
-  Future<void> saveDiagram(String modelId, Diagram diagram) async {
-    // Simplified: For Web-Lite, we might just embed diagrams in the model 
-    // or handle them as separate keys.
+  Future<int> saveDiagram(String modelId, Diagram diagram) async {
+    return FarmHash.hash64(diagram.id);
   }
 
   @override
-  Future<void> saveNodes(String diagramId, List<NodeStencil> nodes) async {
-    // Placeholder
-  }
+  Future<void> saveNodes(String diagramId, List<NodeStencil> nodes) async {}
 
   @override
-  Future<void> saveFlows(String diagramId, List<FlowStencil> flows) async {
-    // Placeholder
-  }
+  Future<void> saveFlows(String diagramId, List<FlowStencil> flows) async {}
 
   @override
-  Future<void> saveBoundaries(String diagramId, List<BoundaryStencil> boundaries) async {
-    // Placeholder
-  }
+  Future<void> saveBoundaries(
+      String diagramId, List<BoundaryStencil> boundaries) async {}
+
+  @override
+  Future<void> saveContainerStencils(
+      String diagramId, List<ContainerStencil> containerStencils) async {}
 
   @override
   Future<void> saveSettings(Map<String, dynamic> settings) async {
-    // Placeholder
+    _settings = Map<String, dynamic>.from(settings);
   }
 
   @override
   Future<Map<String, dynamic>?> loadSettings() async {
-    return null;
+    return _settings != null ? Map<String, dynamic>.from(_settings!) : null;
   }
 
   @override
@@ -78,7 +69,5 @@ class WebLiteProvider implements PersistenceProvider {
   }
 
   @override
-  Future<void> dispose() async {
-    // No-op for LocalStorage
-  }
+  Future<void> dispose() async {}
 }

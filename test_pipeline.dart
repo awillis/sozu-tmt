@@ -1,79 +1,61 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
 import 'package:sozu_tmt/services/validation_dispatcher.dart';
+import 'package:sozu_tmt/services/validation_engine.dart';
 
 /// Verifies the end-to-end validation pipeline with golden path templates.
-void main() {
+Future<void> main() async {
   print('=== End-to-End Verification of Validation Pipeline ===\n');
 
-  // Load golden path templates
   final templatePath =
       '${Directory.current.path}/assets/templates/golden_path_templates.json';
   final content = File(templatePath).readAsStringSync();
-  final templates = jsonDecode(content) as List;
+  final templates = jsonDecode(content) as List<dynamic>;
 
   print('Loaded ${templates.length} golden path templates');
 
-  // Extract diagrams from templates
   final diagrams = <Diagram>[];
   for (final template in templates) {
-    final model = (template as Map)['model'] as Map;
-    final diagramsList = (model['diagrams'] as List)
-        .map((d) => d as Map)
-        .toList();
+    final model = (template as Map<String, dynamic>)['model'] as Map<String, dynamic>;
+    final diagramsList = model['diagrams'] as List<dynamic>;
 
     for (final diagramMap in diagramsList) {
-      final diagram = Diagram.fromJson(diagramMap);
+      final diagram = Diagram.fromJson(Map<String, dynamic>.from(diagramMap as Map));
       diagrams.add(diagram);
       print(
           '  - ${diagram.name}: ${diagram.nodes.length} nodes, ${diagram.flows.length} flows');
     }
   }
 
-  print('');
-  print('=== Running Validation Dispatcher ===\n');
+  print('\n=== Running Validation Dispatcher ===\n');
 
-  // Create dispatcher and queue diagrams
-  final dispatcher = ValidationDispatcher();
-  for (final diagram in diagrams) {
-    dispatcher.enqueue(dashboard: diagram);
-  }
+  final dispatcher = ValidationDispatcher(engine: SynchronousValidationEngine());
+  var totalErrors = 0;
 
-  // Start the dispatcher and collect results
-  final results = <ValidationResult>[];
-  dispatcher.onResult.listen((result) {
-    results.add(result);
-    print('  Result for ${result.diagramName}:');
-    if (result.errors.isEmpty) {
-      print('    ✓ No errors');
+  final sub = dispatcher.results.listen((errors) {
+    if (errors.isEmpty) {
+      print('  ✓ No errors');
     } else {
-      for (final error in result.errors) {
-        print('    ✗ $error');
+      totalErrors += errors.length;
+      for (final error in errors) {
+        print('  ✗ $error');
       }
     }
   });
 
-  dispatcher.start();
+  for (final diagram in diagrams) {
+    print('Validating ${diagram.name}...');
+    await dispatcher.dispatch(
+      ModelChangeEvent(type: ChangeType.stencilUpdated, id: diagram.id),
+      diagram,
+    );
+  }
 
-  // Wait for all results
-  Future.delayed(Duration(seconds: 5), () {
-    if (results.length < diagrams.length) {
-      print('  Warning: Only ${results.length}/${diagrams.length} results received');
-    } else {
-      print('\n=== All ${results.length} validations complete ===');
-    }
-  });
+  await sub.cancel();
+  dispatcher.dispose();
 
-  // Wait a bit more to ensure async completion
-  Future.delayed(Duration(seconds: 10), () {
-    print('\n=== Verification Complete ===');
-    print('Total diagrams validated: ${results.length}');
-    print('Total errors: ${results.where((r) => r.errors.isNotEmpty).length}');
-
-    // Clean up
-    dispatcher.dispose();
-    exit(0);
-  });
+  print('\n=== Verification Complete ===');
+  print('Total diagrams validated: ${diagrams.length}');
+  print('Total errors: $totalErrors');
 }

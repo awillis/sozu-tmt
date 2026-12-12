@@ -1,22 +1,22 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
-import 'package:sozu_tmt/services/policy_validator.dart';
-import 'package:sozu_tmt/widgets/policy_overlay.dart';
-import 'package:sozu_tmt/widgets/interaction_handler.dart';
-import 'package:sozu_tmt/widgets/canvas_renderer.dart';
-import 'package:sozu_tmt/services/validation_dispatcher.dart';
 import 'package:sozu_tmt/services/feedback_manager.dart';
+import 'package:sozu_tmt/services/geometry_engine.dart';
 import 'package:sozu_tmt/services/lock_manager.dart';
+import 'package:sozu_tmt/services/validation_dispatcher.dart';
+import 'package:sozu_tmt/widgets/canvas_renderer.dart';
+import 'package:sozu_tmt/widgets/interaction_handler.dart';
+import 'package:sozu_tmt/widgets/policy_overlay.dart';
 
 /// A widget that renders a Sozu Diagram on a 40-pixel snapped grid.
 /// Uses a Stack layout to layer:
-///   1. Grid background
-///   2. Boundary / container / node / flow renderables
-///   3. Policy overlay
-///   4. Mentor feedback overlay
+///   1. Interactive pan/zoom canvas (grid + boundaries/containers/flows/nodes)
+///   2. Policy violation overlay
+///   3. Mentor feedback overlay
 class DiagramCanvas extends StatefulWidget {
   final Diagram diagram;
-  final Function(FlowStencil) onFlowCreated;
+  final ValueChanged<FlowStencil> onFlowCreated;
 
   const DiagramCanvas({
     super.key,
@@ -29,14 +29,16 @@ class DiagramCanvas extends StatefulWidget {
 }
 
 class _DiagramCanvasState extends State<DiagramCanvas> {
-  late InteractionHandler _interactionHandler;
-  late CanvasRenderer _renderer;
+  final GeometryEngine _geometry = GeometryEngine();
   final ValidationDispatcher _dispatcher = ValidationDispatcher();
-  late FeedbackManager _feedbackManager;
-  late LockManager _lockManager;
+  late final LockManager _lockManager;
+  late final InteractionHandler _interactionHandler;
 
-  List<String> _validationErrors = [];
-  List<MentorMessage> _mentorMessages = [];
+  StreamSubscription<List<String>>? _resultsSub;
+  StreamSubscription<List<MentorMessage>>? _mentorSub;
+
+  List<String> _validationErrors = const [];
+  List<MentorMessage> _mentorMessages = const [];
 
   @override
   void initState() {
@@ -45,174 +47,179 @@ class _DiagramCanvasState extends State<DiagramCanvas> {
     _interactionHandler = InteractionHandler(
       diagram: widget.diagram,
       onFlowCreated: widget.onFlowCreated,
+      geometry: _geometry,
       lockManager: _lockManager,
       validationDispatcher: _dispatcher,
+    )..addListener(_onInteractionChanged);
+
+    _resultsSub = _dispatcher.results.listen((errors) {
+      if (!mounted) return;
+      setState(() => _validationErrors = errors);
+    });
+
+    _mentorSub = _dispatcher.mentorResults.listen((messages) {
+      if (!mounted) return;
+      setState(() => _mentorMessages = messages);
+    });
+
+    _triggerInitialValidation();
+  }
+
+  void _onInteractionChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  void _triggerInitialValidation() {
+    _dispatcher.dispatch(
+      ModelChangeEvent(type: ChangeType.stencilUpdated, id: widget.diagram.id),
+      widget.diagram,
     );
-    _renderer = CanvasRenderer(
-      diagram: widget.diagram,
-      interactionHandler: _interactionHandler,
-    );
-    _feedbackManager = FeedbackManager();
   }
 
   @override
   void didUpdateWidget(DiagramCanvas oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _renderer = CanvasRenderer(
-      diagram: widget.diagram,
-      interactionHandler: _interactionHandler,
-    );
+    if (oldWidget.diagram.id != widget.diagram.id ||
+        !identical(oldWidget.diagram, widget.diagram)) {
+      _interactionHandler.updateDiagram(widget.diagram);
+      _triggerInitialValidation();
+    }
   }
 
   @override
   void dispose() {
+    _interactionHandler.removeListener(_onInteractionChanged);
+    _interactionHandler.dispose();
+    _resultsSub?.cancel();
+    _mentorSub?.cancel();
     _dispatcher.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final renderer = CanvasRenderer(
+      diagram: widget.diagram,
+      interactionHandler: _interactionHandler,
+      geometry: _geometry,
+    );
+
     return Stack(
       children: [
-        // 1. Grid background
-        _buildGrid(),
+        // 1. Pan/zoom interactive surface with grid & renderables
+        Positioned.fill(
+          child: InteractiveViewer(
+            constrained: false,
+            boundaryMargin: const EdgeInsets.all(200),
+            minScale: 0.5,
+            maxScale: 2.5,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: _interactionHandler.clearSelection,
+              child: SizedBox(
+                width: 2400,
+                height: 1600,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(painter: _GridPainter()),
+                    ),
+                    ...renderer.buildRenderables(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
 
-        // 2. Renderables (boundaries, containers, flows, nodes, preview flow)
-        ..._renderer.buildRenderables(),
-
-        // 3. Policy overlay
+        // 2. Policy overlay
         PolicyOverlay(errors: _validationErrors),
 
-        // 4. Mentor feedback overlay
+        // 3. Mentor feedback overlay
         if (_mentorMessages.isNotEmpty)
           Positioned(
             top: 10,
             left: 10,
-            child: Container(
-              padding: const EdgeInsets.all(8),
-              color: Colors.blue.withOpacity(0.9),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var msg in _mentorMessages)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Row(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: Material(
+                elevation: 4,
+                borderRadius: BorderRadius.circular(8),
+                color: Colors.blue.shade800.withValues(alpha: 0.94),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
                         children: [
-                          Icon(_mentorIcon(msg), size: 14, color: Colors.white),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              msg.text,
-                              style: const TextStyle(color: Colors.white, fontSize: 12),
+                          Icon(Icons.lightbulb_outline,
+                              size: 16, color: Colors.amberAccent),
+                          SizedBox(width: 6),
+                          Text(
+                            'Mentor Guidance',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
                             ),
                           ),
                         ],
                       ),
-                    ),
-                ],
+                      const SizedBox(height: 6),
+                      for (final msg in _mentorMessages.take(5))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                msg.title,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                ),
+                              ),
+                              Text(
+                                msg.recommendedAction,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 11,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
       ],
     );
   }
+}
 
-  Widget _buildGrid() {
-    return CustomPaint(
-      size: Size.infinite,
-      painter: _GridPainter(),
-    );
-  }
+/// Custom painter that draws a 40-pixel snapped grid.
+class _GridPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.grey.withValues(alpha: 0.18)
+      ..strokeWidth = 0.5;
 
-  /// Custom painter that draws a 40-pixel grid.
-  class _GridPainter extends CustomPainter {
-    @override
-    void paint(Canvas canvas, Size size) {
-      final paint = Paint()
-        ..color = Colors.grey.withOpacity(0.1)
-        ..strokeWidth = 0.5;
-
-      // Vertical lines
-      for (double x = 0; x <= size.width; x += GeometryEngine.gridSpacing) {
-        canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
-      }
-      // Horizontal lines
-      for (double y = 0; y <= size.height; y += GeometryEngine.gridSpacing) {
-        canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
-      }
+    for (double x = 0; x <= size.width; x += GeometryEngine.gridSpacing) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
     }
-
-    @override
-    bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-  }
-}
-
-/// Represents a mentor-style feedback message.
-class MentorMessage {
-  final String text;
-  final String id;
-  final int priority;
-
-  const MentorMessage({
-    required this.text,
-    this.id = 'mentor-${DateTime.now().millisecondsSinceEpoch}',
-    this.priority = 0,
-  });
-
-  static const List<MentorMessage> empty = [];
-
-  static List<MentorMessage> fromErrors(List<String> errors) {
-    if (errors.isEmpty) return empty;
-
-    final messages = <MentorMessage>[];
-    for (var i = 0; i < errors.length && i < 5; i++) {
-      messages.add(
-        MentorMessage(
-          text: '⚠️  ${errors[i]}',
-          priority: 1,
-        ),
-      );
+    for (double y = 0; y <= size.height; y += GeometryEngine.gridSpacing) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
     }
-    return messages;
   }
-}
 
-IconData _nodeIcon(StencilType type) {
-  switch (type) {
-    case StencilType.server:
-      return Icons.cloud;
-    case StencilType.client:
-      return Icons.laptop;
-    case StencilType.database:
-      return Icons.storage;
-    case StencilType.application:
-      return Icons.code;
-    case StencilType.service:
-      return Icons.settings;
-    case StencilType.firewall:
-      return Icons.security;
-    case StencilType.boundary:
-      return Icons.border_all;
-    case StencilType.dataFlow:
-      return Icons.send;
-    case StencilType.controlFlow:
-      return Icons.arrow_forward;
-    case StencilType.perimeter:
-      return Icons.shield;
-    case StencilType.crossBoundary:
-      return Icons.arrow_upward;
-    case StencilType.external:
-      return Icons.external_link;
-    case StencilType.external_service:
-      return Icons.cloud_off;
-    default:
-      return Icons.circle;
-  }
-}
-
-IconData _mentorIcon(MentorMessage msg) {
-  if (msg.priority >= 2) return Icons.error;
-  if (msg.priority >= 1) return Icons.warning;
-  return Icons.info;
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

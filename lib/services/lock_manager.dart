@@ -14,7 +14,7 @@ class LockManager {
   /// Acquires a lock for a specific stencil.
   /// Returns true if the lock was successfully acquired.
   bool acquireLock(String stencilId) {
-    if (_locks[stencilId] == LockState.available) {
+    if (getLockState(stencilId) == LockState.available) {
       _locks[stencilId] = LockState.locked;
       return true;
     }
@@ -35,8 +35,10 @@ class LockManager {
   }
 
   /// Returns all currently locked stencil IDs.
-  List<String> get lockedStencilIds =>
-      _locks.entries.where((e) => e.value == LockState.locked).map((e) => e.key).toList();
+  List<String> get lockedStencilIds => _locks.entries
+      .where((e) => e.value == LockState.locked)
+      .map((e) => e.key)
+      .toList();
 
   /// Clears all locks.
   void clearAllLocks() {

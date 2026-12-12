@@ -1,19 +1,15 @@
-import 'dart:typed_data';
+import 'dart:convert';
 
-/// FarmHash is a high-performance non-cryptographic hash function.
-/// We use it here to generate stable, unique integer IDs from human-readable strings.
+/// Deterministic non-cryptographic hash function safe across Dart VM and Web (JS).
+/// Produces a positive 31-bit integer suitable for SQLite and Web storage keys.
 class FarmHash {
-  /// Generates a 64-bit hash for a given string.
-  /// This is used as a primary key in the SQLite database.
   static int hash64(String input) {
-    final bytes = Uint8List.fromList(input.codeUnits);
-    int hash = 0;
-    for (var b in bytes) {
+    final bytes = utf8.encode(input);
+    var hash = 0x811c9dc5; // FNV-1a 32-bit offset basis
+    for (final b in bytes) {
       hash ^= b;
-      hash *= 0x5bd1e995;
-      hash ^= hash >>> 15;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
     }
-    // Make it positive and stable
-    return (hash & 0x7FFFFFFFFFFFFFFF).toInt();
+    return hash & 0x7FFFFFFF;
   }
 }

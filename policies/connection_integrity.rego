@@ -1,23 +1,51 @@
-package auction.policies
+package sozu.policies.connection_integrity
 
-# Ensure that every flow has both a source and a target node.
-deny[msg] {
-    flow := data.models.flows[_]
-    flow.source_node_id == ""
-    msg = sprintf("Flow %s is missing a source node.", [flow.id])
+# Every flow must specify a non-empty source node ID.
+deny contains violation if {
+	some flow in input.diagram.flows
+	trim_space(flow.source) == ""
+	violation := {
+		"rule_id": "connection_integrity.missing_source",
+		"entity_id": flow.id,
+		"severity": "error",
+		"message": sprintf("Flow '%s' is missing a source node.", [flow.id]),
+	}
 }
 
-deny[msg] {
-    flow := data.models.flows[_]
-    flow.target_node_id == ""
-    msg = sprintf("Flow %s is missing a target node.", [flow.id])
+# Every flow must specify a non-empty target node ID.
+deny contains violation if {
+	some flow in input.diagram.flows
+	trim_space(flow.target) == ""
+	violation := {
+		"rule_id": "connection_integrity.missing_target",
+		"entity_id": flow.id,
+		"severity": "error",
+		"message": sprintf("Flow '%s' is missing a target node.", [flow.id]),
+	}
 }
 
-# Example: Prevent data flows from crossing boundaries unless they are explicitly marked as cross-boundary.
-# Note: This requires mapping nodes to boundaries, which is not yet fully implemented in the data model.
-# For now, we just ensure that flows have a valid type.
-deny[msg] {
-    flow := data.models.flows[_]
-    flow.type == ""
-    msg = sprintf("Flow %s is missing a flow type.", [flow.id])
+# Non-empty flow source must resolve to an existing node in the diagram.
+deny contains violation if {
+	some flow in input.diagram.flows
+	trim_space(flow.source) != ""
+	not input.nodes_by_id[flow.source]
+	violation := {
+		"rule_id": "connection_integrity.dangling_source",
+		"entity_id": flow.id,
+		"severity": "error",
+		"message": sprintf("Flow '%s' references unknown source node '%s'.", [flow.id, flow.source]),
+	}
+}
+
+# Non-empty flow target must resolve to an existing node in the diagram.
+deny contains violation if {
+	some flow in input.diagram.flows
+	trim_space(flow.target) != ""
+	not input.nodes_by_id[flow.target]
+	violation := {
+		"rule_id": "connection_integrity.dangling_target",
+		"entity_id": flow.id,
+		"severity": "error",
+		"message": sprintf("Flow '%s' references unknown target node '%s'.", [flow.id, flow.target]),
+	}
 }

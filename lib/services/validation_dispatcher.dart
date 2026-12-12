@@ -1,10 +1,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
-import 'package:sozu_tmt/services/validation_engine.dart';
-import 'package:sozu_tmt/services/validation_engine_desktop.dart';
-import 'package:sozu_tmt/services/validation_engine_web.dart';
 import 'package:sozu_tmt/services/feedback_manager.dart';
+import 'package:sozu_tmt/services/platform_validation_engine.dart';
+import 'package:sozu_tmt/services/validation_engine.dart';
 
 /// Types of changes that can occur in the diagram.
 enum ChangeType {
@@ -30,85 +29,103 @@ class ModelChangeEvent {
   });
 }
 
-/// Manages the queue of validation requests and coordinates the validation pipeline.
-/// In Phase 3, validation is offloaded to a background engine (Web Worker or Isolate).
+/// Manages the sequential FIFO queue of validation requests and coordinates
+/// background policy evaluation and mentor feedback emission.
 class ValidationDispatcher {
-  /// The engine used for validation.
   final ValidationEngine engine;
+  final FeedbackManager _feedbackManager;
 
-  /// A stream of validation results.
-  /// Each result contains the list of error messages for the current diagram state.
   final StreamController<List<String>> _resultsController =
       StreamController<List<String>>.broadcast();
 
-  /// A stream of mentored feedback.
-  /// This stream provides human-friendly guidance based on the validation results.
   final StreamController<List<MentorMessage>> _mentorResultsController =
       StreamController<List<MentorMessage>>.broadcast();
 
-  /// A stream that listeners (like the PolicyOverlay) can subscribe to.
+  /// Stream of raw policy validation errors.
   Stream<List<String>> get results => _resultsController.stream;
 
-  /// A stream that listeners (like the UI) can subscribe to for mentored feedback.
-  Stream<List<MentorMessage>> get mentorResults => _mentorResultsController.stream;
+  /// Stream of human-friendly mentor feedback messages.
+  Stream<List<MentorMessage>> get mentorResults =>
+      _mentorResultsController.stream;
 
-  /// The current diagram being validated.
-  Diagram? _currentDiagram;
-
-  /// Internal queue of validation tasks (FIFO).
   final List<Future<void> Function()> _pendingTasks = [];
-
-  /// Tracks if a validation task is currently being processed.
   bool _isProcessing = false;
+  bool _isDisposed = false;
 
-  /// Submits a change event for validation and ensures sequential processing.
-  /// In Phase 3, this dispatches to a background engine (Web Worker or Isolate).
+  ValidationDispatcher({
+    ValidationEngine? engine,
+    FeedbackManager? feedbackManager,
+  })  : engine = engine ?? createPlatformValidationEngine(),
+        _feedbackManager = feedbackManager ?? FeedbackManager();
+
+  /// Submits a change event for validation and ensures sequential FIFO processing.
   Future<void> dispatch(ModelChangeEvent event, Diagram diagram) async {
-    _currentDiagram = diagram;
+    if (_isDisposed) return;
+
+    final completer = Completer<void>();
 
     _pendingTasks.add(() async {
-      final rawErrors = await engine.validate(diagram);
-      _resultsController.add(rawErrors);
-      
-      // Also provide mentored feedback.
-      final feedbackManager = FeedbackManager();
-      _mentorResultsController.add(feedbackManager.getMentorMessages(rawErrors));
+      try {
+        if (_isDisposed) return;
+        final rawErrors = await engine.validate(diagram);
+        if (_isDisposed) return;
+
+        if (!_resultsController.isClosed) {
+          _resultsController.add(rawErrors);
+        }
+        if (!_mentorResultsController.isClosed) {
+          _mentorResultsController
+              .add(_feedbackManager.getMentorMessages(rawErrors));
+        }
+      } catch (e, stack) {
+        debugPrint('Validation task failed: $e\n$stack');
+      } finally {
+        if (!completer.isCompleted) {
+          completer.complete();
+        }
+      }
     });
 
     if (!_isProcessing) {
-      _processNext();
+      unawaited(_processNext());
     }
+
+    return completer.future;
   }
 
-  /// Processes the next task in the queue (FIFO order).
+  /// Processes queued validation tasks sequentially in FIFO order.
   Future<void> _processNext() async {
-    if (_pendingTasks.isEmpty) {
-      _isProcessing = false;
-      return;
-    }
-
+    if (_isProcessing) return;
     _isProcessing = true;
-    final task = _pendingTasks.removeAt(0);
-    await task();
-    _processNext();
+
+    try {
+      while (_pendingTasks.isNotEmpty && !_isDisposed) {
+        final task = _pendingTasks.removeAt(0);
+        await task();
+      }
+    } finally {
+      _isProcessing = false;
+    }
   }
 
-  /// Clears the results.
+  /// Clears currently emitted results.
   void clear() {
-    _resultsController.add([]);
-    _mentorResultsController.add([]);
+    if (_isDisposed) return;
+    if (!_resultsController.isClosed) {
+      _resultsController.add(const []);
+    }
+    if (!_mentorResultsController.isClosed) {
+      _mentorResultsController.add(const []);
+    }
   }
 
-  /// Disposes of engine resources and closes the results stream.
+  /// Disposes of engine resources and closes result streams.
   void dispose() {
-    _isProcessing = false;
+    if (_isDisposed) return;
+    _isDisposed = true;
+    _pendingTasks.clear();
     _resultsController.close();
     _mentorResultsController.close();
     engine.dispose();
   }
-
-  /// Factory constructor to initialize with the correct engine for the platform.
-  factory ValidationDispatcher({ValidationEngine? engine}) : this(
-        engine: engine ?? (kIsWeb ? WebValidationEngine() : DesktopValidationEngine()),
-      );
 }

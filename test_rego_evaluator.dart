@@ -1,60 +1,69 @@
-import 'dart:convert';
-import 'package:sozu_tmt/services/rego_evaluator.dart';
+import 'package:sozu_tmt/models/data_classification.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
+import 'package:sozu_tmt/services/policy_validator.dart';
+import 'package:sozu_tmt/services/rego_evaluator.dart';
+import 'package:sozu_tmt/services/sozu_core_bridge.dart';
 
-void main() async {
-  // Create a test diagram with some flows and VPCs
+Future<void> main() async {
+  final pii = const DataClassification(0)
+      .copyWith(sensitivity: 3)
+      .withCaveat(DataClassification.caveatPii);
+
   final diagram = Diagram(
+    id: 'test-diagram',
+    name: 'Rego Test Diagram',
+    nodes: [
+      NodeStencil(
+        id: 'node1',
+        type: StencilType.database,
+        name: 'PII DB',
+        classification: pii,
+      ),
+      NodeStencil.client(id: 'node2', name: 'Public Client'),
+      NodeStencil.server(id: 'node3', name: 'Node 3'),
+      NodeStencil.server(id: 'node4', name: 'Node 4'),
+    ],
     flows: [
-      Flow(
+      FlowStencil.dataFlow(
         id: 'flow1',
-        source_node_id: 'node1',
-        target_node_id: 'node2',
-        type: 'data',
+        sourceNodeId: 'node1',
+        targetNodeId: 'node2',
       ),
-      Flow(
+      FlowStencil.dataFlow(
         id: 'flow2',
-        source_node_id: '',
-        target_node_id: 'node3',
-        type: 'data',
+        sourceNodeId: '',
+        targetNodeId: 'node3',
       ),
-      Flow(
+      FlowStencil.dataFlow(
         id: 'flow3',
-        source_node_id: 'node4',
-        target_node_id: '',
-        type: 'data',
+        sourceNodeId: 'node4',
+        targetNodeId: '',
       ),
     ],
     boundaries: [
-      Vpc(
-        id: 'vpc1',
-        name: 'VPC1',
-        type: 'VPC',
-        subnets: ['subnet1', 'subnet2'],
-      ),
-      Vpc(
-        id: 'vpc2',
-        name: 'VPC2',
-        type: 'VPC',
-        subnets: [],
-      ),
+      BoundaryStencil.perimeter(id: 'vpc1', name: 'VPC1'),
     ],
   );
 
-  // Test the RegoEvaluator
   final evaluator = RegoEvaluator();
-  final errors = await evaluator.evaluate(diagram);
+  final regoErrors = await evaluator.evaluate(diagram);
+  final structuralErrors = PolicyValidator.validate(diagram);
+  final errors = {...regoErrors, ...structuralErrors}.toList();
 
+  print('sozu-core bridge available: ${SozuCoreBridge.instance.isAvailable}');
   print('Errors found: ${errors.length}');
   for (final error in errors) {
     print('  - $error');
   }
 
-  // Verify expected errors
-  assert(errors.length >= 3, 'Expected at least 3 errors (empty source, empty target, empty VPC subnets)');
-  assert(errors.any((e) => e.contains('missing a source node')), 'Expected error about missing source node');
-  assert(errors.any((e) => e.contains('missing a target node')), 'Expected error about missing target node');
-  assert(errors.any((e) => e.contains('must have at least one subnet')), 'Expected error about VPC subnets');
+  assert(
+    errors.any((e) => e.contains('missing a source node')),
+    'Expected error about missing source node',
+  );
+  assert(
+    errors.any((e) => e.contains('missing a target node')),
+    'Expected error about missing target node',
+  );
 
   print('\nAll assertions passed!');
 }

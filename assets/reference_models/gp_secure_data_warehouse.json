@@ -7,70 +7,74 @@
     "humanId": "gp-secure-data-warehouse",
     "name": "Data Warehouse",
     "description": "Centralized data lake with strict ingestion pipelines.",
-    "classification": [0],
+    "classification": 0,
     "diagrams": [
       {
         "id": "d1",
         "name": "Ingestion Pipeline",
         "description": "",
+        "classification": 0,
         "nodes": [
           {
             "id": "n1",
             "type": "server",
             "name": "ETL Pipeline",
+            "description": "",
             "x": 100.0,
             "y": 100.0,
-            "dataClassification": [0],
-            "dataProvenance": "",
-            "dataSensitivity": "",
-            "authorizedUsers": "",
-            "custom": "{}"
+            "classification": 0,
+            "authorizedUsers": [],
+            "custom": {}
           },
           {
             "id": "n2",
             "type": "database",
             "name": "Data Warehouse",
+            "description": "",
             "x": 400.0,
             "y": 100.0,
-            "dataClassification": [0],
-            "dataProvenance": "",
-            "dataSensitivity": "",
-            "authorizedUsers": "",
-            "custom": "{}"
+            "classification": 0,
+            "authorizedUsers": [],
+            "custom": {}
           },
           {
             "id": "n3",
             "type": "server",
             "name": "Audit Log",
+            "description": "",
             "x": 400.0,
             "y": 300.0,
-            "dataClassification": [0],
-            "dataProvenance": "",
-            "dataSensitivity": "",
-            "authorizedUsers": "",
-            "custom": "{}"
+            "classification": 0,
+            "authorizedUsers": [],
+            "custom": {}
           }
         ],
         "flows": [
           {
             "id": "f1",
             "type": "dataFlow",
+            "name": "ETL Ingest",
             "sourceNodeId": "n1",
             "targetNodeId": "n2",
             "x": 250.0,
             "y": 100.0,
             "authRequired": true,
-            "custom": "{}"
+            "classification": 0,
+            "categories": [],
+            "custom": {}
           },
           {
             "id": "f2",
             "type": "controlFlow",
+            "name": "Audit Stream",
             "sourceNodeId": "n2",
             "targetNodeId": "n3",
             "x": 400.0,
             "y": 200.0,
-            "authRequired": false,
-            "custom": "{}"
+            "authRequired": true,
+            "classification": 0,
+            "categories": [],
+            "custom": {}
           }
         ],
         "boundaries": [],

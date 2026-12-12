@@ -1,35 +1,36 @@
-import 'dart:convert';
 import 'package:sozu_tmt/models/sozu_model.dart';
 
 /// Abstract contract for all persistence backends.
 abstract class PersistenceProvider {
   /// Saves a model to the underlying storage.
   /// Returns the unique integer ID of the saved model.
-  Future<int> saveModel(SozuModel model) async;
+  Future<int> saveModel(SozuModel model);
 
   /// Loads a model from the underlying storage by its human-readable ID.
-  Future<SozuModel?> loadModel(String humanId) async;
+  Future<SozuModel?> loadModel(String humanId);
 
   /// Loads all models from the underlying storage.
-  Future<List<SozuModel>> getAllModels() async;
+  Future<List<SozuModel>> getAllModels();
 
   /// Deletes a model from the underlying storage.
-  Future<void> deleteModel(String humanId) async;
+  Future<void> deleteModel(String humanId);
 
-  /// Saves and loads application settings (e.g., themes, last used units).
-  /// Returns a map of settings or null if none exist.
-  Future<Map<String, dynamic>?> loadSettings() async;
+  /// Loads application settings (e.g., themes, last used units).
+  Future<Map<String, dynamic>?> loadSettings();
 
   /// Saves application settings.
-  Future<void> saveSettings(Map<String, dynamic> settings) async;
+  Future<void> saveSettings(Map<String, dynamic> settings);
 
   /// Closes the persistence connection (e.g., closing a database).
-  Future<void> dispose() async;
+  Future<void> dispose();
 
   /// Saves a diagram and its components to the underlying storage.
-  Future<int> saveDiagram(String modelId, Diagram diagram) async;
-  Future<void> saveNodes(String diagramId, List<NodeStencil> nodes) async;
-  Future<void> saveFlows(String diagramId, List<FlowStencil> flows) async;
-  Future<void> saveBoundaries(String diagramId, List<BoundaryStencil> boundaries) async;
-  Future<void> saveContainerStencils(String diagramId, List<ContainerStencil> containerStencils) async;
+  Future<int> saveDiagram(String modelId, Diagram diagram);
+  Future<void> saveNodes(String diagramId, List<NodeStencil> nodes);
+  Future<void> saveFlows(String diagramId, List<FlowStencil> flows);
+  Future<void> saveBoundaries(String diagramId, List<BoundaryStencil> boundaries);
+  Future<void> saveContainerStencils(
+    String diagramId,
+    List<ContainerStencil> containerStencils,
+  );
 }

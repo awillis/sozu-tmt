@@ -273,33 +273,35 @@ class _HomePageState extends State<HomePage> {
     return Row(
       children: [
         // Sidebar - Diagram Navigation
-        Container(
+        SizedBox(
           width: 250,
-          color: Colors.grey[50],
-          child: Column(
-            children: [
-              const Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Diagrams',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          child: Material(
+            color: Colors.grey[50],
+            child: Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text(
+                    'Diagrams',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
                 ),
-              ),
-              Expanded(
-                child: ListView.builder(
-                  itemCount: model.diagrams.length,
-                  itemBuilder: (context, index) {
-                    final diagram = model.diagrams[index];
-                    return ListTile(
-                      title: Text(diagram.name),
-                      selected: activeDiagram?.id == diagram.id,
-                      onTap: () =>
-                          setState(() => _selectedDiagramId = diagram.id),
-                    );
-                  },
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: model.diagrams.length,
+                    itemBuilder: (context, index) {
+                      final diagram = model.diagrams[index];
+                      return ListTile(
+                        title: Text(diagram.name),
+                        selected: activeDiagram?.id == diagram.id,
+                        onTap: () =>
+                            setState(() => _selectedDiagramId = diagram.id),
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
         // Main Canvas

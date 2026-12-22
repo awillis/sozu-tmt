@@ -30,7 +30,7 @@ typedef _EvaluateDiagramDart = _SozuStringResult Function(
 typedef _FreeStringResultNative = Void Function(_SozuStringResult);
 typedef _FreeStringResultDart = void Function(_SozuStringResult);
 
-/// Native desktop/mobile FFI bridge backed by `libsozu_ffi` (`crates/sozu-ffi`).
+/// Native desktop/mobile FFI bridge backed by `libsozu_ffi` (`crates/ffi`).
 class NativeSozuCoreBridge extends SozuCoreBridge {
   DynamicLibrary? _lib;
   _MergeClassificationDart? _mergeClassification;
@@ -46,18 +46,18 @@ class NativeSozuCoreBridge extends SozuCoreBridge {
 
     _mergeClassification = lib
         .lookupFunction<_MergeClassificationNative, _MergeClassificationDart>(
-            'sozu_merge_classification');
+            'core_merge_classification');
     _validateDiagram =
         lib.lookupFunction<_SingleJsonNative, _SingleJsonDart>(
-            'sozu_validate_diagram_json');
+            'core_validate_diagram_json');
     _validateModel = lib.lookupFunction<_SingleJsonNative, _SingleJsonDart>(
-        'sozu_validate_model_json');
+        'core_validate_model_json');
     _evaluateDiagram =
         lib.lookupFunction<_EvaluateDiagramNative, _EvaluateDiagramDart>(
-            'sozu_evaluate_diagram_json');
+            'core_evaluate_diagram_json');
     _freeStringResult =
         lib.lookupFunction<_FreeStringResultNative, _FreeStringResultDart>(
-            'sozu_string_result_free');
+            'core_string_result_free');
   }
 
   static DynamicLibrary? _openLibrary(String? explicitPath) {

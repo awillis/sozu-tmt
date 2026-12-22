@@ -4,7 +4,7 @@ import 'dart:js_interop_unsafe';
 import 'package:sozu_tmt/models/data_classification.dart';
 import 'package:sozu_tmt/services/sozu_core_bridge.dart';
 
-/// WebAssembly bridge delegating to `globalThis.sozuWasm` (loaded from `crates/sozu-wasm`).
+/// WebAssembly bridge delegating to `globalThis.sozuWasm` (loaded from `crates/wasm`).
 class WebSozuCoreBridge extends SozuCoreBridge {
   JSObject? get _wasm {
     final prop = globalContext.getProperty('sozuWasm'.toJS);

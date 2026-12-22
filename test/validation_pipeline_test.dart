@@ -119,14 +119,14 @@ void main() {
       final messages = manager.getMentorMessagesFromViolations(const [
         PolicyViolation(
           ruleId: 'connection_integrity.missing_source',
-          packageName: 'data.sozu.policies.connection_integrity',
+          packageName: 'data.policies.connection_integrity',
           entityId: 'f1',
           severity: 'error',
           message: "Flow 'f1' is missing a source node.",
         ),
         PolicyViolation(
           ruleId: 'classification_security.unauthenticated_sensitive_flow',
-          packageName: 'data.sozu.policies.classification_security',
+          packageName: 'data.policies.classification_security',
           entityId: 'f2',
           severity: 'critical',
           message: "Flow 'f2' carries sensitive data without authentication.",

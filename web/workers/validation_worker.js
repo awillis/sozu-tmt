@@ -1,6 +1,6 @@
-// Web Worker for Sozu TMT validation powered by `sozu-wasm` (`crates/sozu-wasm`).
+// Web Worker for Sozu TMT validation powered by `sozu-wasm` (`crates/wasm`).
 // Build the WASM bundle into `web/wasm/` via:
-//   wasm-pack build ../sozu-core/crates/sozu-wasm --target web --out-dir ../../sozu-tmt/web/wasm
+//   wasm-pack build ../sozu-core/crates/wasm --target web --out-dir ../../sozu-tmt/web/wasm
 
 let wasmReadyPromise = null;
 let wasmModule = null;

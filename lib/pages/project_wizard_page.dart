@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sozu_tmt/models/onboarding_models.dart';
 import 'package:sozu_tmt/models/template.dart';
 import 'package:sozu_tmt/services/onboarding/project_wizard_service.dart';

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
 import 'package:sozu_tmt/services/feedback_manager.dart';
 import 'package:sozu_tmt/services/geometry_engine.dart';

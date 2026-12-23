@@ -4,17 +4,19 @@ publish_to: 'none'
 version: 1.0.0
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: '>=3.13.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.14.0
   cupertino_icons: ^1.0.2
   sqflite_common_ffi: ^2.3.0
   path_provider: ^2.1.1
   path: ^1.8.3
   sqlite3: ^2.3.3
   ffi: ^2.1.3
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sozu_tmt/pages/home_page.dart';
 import 'package:sozu_tmt/persistence/persistence_manager.dart';
 import 'package:sozu_tmt/persistence/platform_persistence.dart';

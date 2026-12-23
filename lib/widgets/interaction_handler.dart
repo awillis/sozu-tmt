@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart' hide LockState;
+import 'package:material_ui/material_ui.dart' hide LockState;
 import 'package:sozu_tmt/models/lock_state.dart';
 import 'package:sozu_tmt/models/sozu_model.dart';
 import 'package:sozu_tmt/services/geometry_engine.dart';

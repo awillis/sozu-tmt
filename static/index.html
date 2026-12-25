@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sozu TMT — Community Local Web Tool</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 1.15rem; }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #0ea5e922;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+    }
+    .badge.warn {
+      background: #f59e0b22;
+      border-color: var(--warn);
+      color: var(--warn);
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(340px, 1.1fr) minmax(340px, 1fr);
+      gap: 16px;
+      padding: 16px 20px;
+      max-width: 1520px;
+      margin: 0 auto;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    button, select, input[type="file"]::file-selector-button {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button.primary {
+      background: #0284c7;
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    button:hover { filter: brightness(1.1); }
+    textarea {
+      width: 100%;
+      min-height: 360px;
+      background: #0b1120;
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      resize: vertical;
+    }
+    textarea.rego { min-height: 150px; }
+    .status-line { font-size: 0.82rem; color: var(--muted); }
+    .card {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.84rem;
+    }
+    .card.err { border-color: var(--err); }
+    .card.warn { border-color: var(--warn); }
+    .card.ok { border-color: var(--ok); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--accent);
+    }
+    details summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Sozu TMT <span class="badge">v0.1.1 • LGPL-3.0-only</span> <span class="badge warn">Single-User • Local Non-Production</span></h1>
+    </div>
+    <div id="healthStatus" class="status-line">Connecting to sozu-core...</div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <div class="toolbar">
+        <strong>Model (<code>*.sozu.textproto</code>)</strong>
+        <select id="exampleSelect" title="Load starter example"></select>
+        <input id="fileInput" type="file" accept=".textproto,.sozu.textproto,.txt" />
+      </div>
+      <div class="toolbar">
+        <button id="auditBtn" class="primary">Audit &amp; Propagate</button>
+        <button id="formatBtn">Format Canonical textproto</button>
+        <button id="downloadTextBtn">Export .sozu.textproto</button>
+        <button id="downloadPbBtn">Export .pb (Protobuf)</button>
+      </div>
+      <textarea id="modelInput" spellcheck="false"></textarea>
+
+      <details>
+        <summary>Optional Custom Rego v1 Policy Scratchpad (evaluated with built-ins)</summary>
+        <div style="margin-top:8px; display:flex; flex-direction:column; gap:8px;">
+          <label style="font-size:0.82rem;">
+            <input id="includeBuiltins" type="checkbox" checked /> Include built-in sozu-core Rego policies
+          </label>
+          <textarea id="regoInput" class="rego" spellcheck="false" placeholder="package policies.custom&#10;&#10;deny contains violation if { ... }"></textarea>
+          <details>
+            <summary>View Built-in Rego Policies from sozu-core</summary>
+            <pre id="builtinsView" class="card" style="overflow:auto; max-height:220px;"></pre>
+          </details>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel">
+      <strong>Audit, Classification Propagation &amp; Architecture Summary</strong>
+      <div id="summaryBanner" class="status-line">Run an audit to inspect graph issues, propagated HWM classifications, and Rego findings.</div>
+      <div id="issuesContainer"></div>
+      <div id="violationsContainer"></div>
+      <div id="diagramsContainer"></div>
+    </section>
+  </main>
+
+  <script>
+    const modelInput = document.getElementById('modelInput');
+    const regoInput = document.getElementById('regoInput');
+    const includeBuiltins = document.getElementById('includeBuiltins');
+    const exampleSelect = document.getElementById('exampleSelect');
+    const healthStatus = document.getElementById('healthStatus');
+    const summaryBanner = document.getElementById('summaryBanner');
+    const issuesContainer = document.getElementById('issuesContainer');
+    const violationsContainer = document.getElementById('violationsContainer');
+    const diagramsContainer = document.getElementById('diagramsContainer');
+    const builtinsView = document.getElementById('builtinsView');
+
+    let examples = [];
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function fmtClassification(c) {
+      if (!c) return 'unspecified';
+      const parts = [];
+      if (c.sensitivity && c.sensitivity !== 'unspecified') parts.push(c.sensitivity);
+      if (c.integrity && c.integrity !== 'unspecified') parts.push('int:' + c.integrity);
+      if (c.origin && c.origin !== 'unspecified') parts.push('orig:' + c.origin);
+      if (c.caveats && c.caveats.length) parts.push('[' + c.caveats.join(', ') + ']');
+      if (c.jurisdictions && c.jurisdictions.length) parts.push('{' + c.jurisdictions.join(', ') + '}');
+      return parts.length ? parts.join(' • ') : 'unspecified';
+    }
+
+    async function init() {
+      const h = await fetch('/healthz').then(r => r.json());
+      healthStatus.textContent = `sozu-core ABI v${h.core_abi_version} • ${h.status}`;
+
+      examples = await fetch('/api/examples').then(r => r.json());
+      exampleSelect.innerHTML = examples.map((ex, i) => `<option value="${i}">${esc(ex.title)}</option>`).join('');
+      if (examples.length) {
+        modelInput.value = examples[0].textproto;
+        await runAudit();
+      }
+
+      const builtins = await fetch('/api/policies/builtins').then(r => r.json());
+      builtinsView.textContent = Object.entries(builtins).map(([k, v]) => `# === ${k} ===\n${v}`).join('\n\n');
+    }
+
+    exampleSelect.addEventListener('change', () => {
+      const ex = examples[Number(exampleSelect.value)];
+      if (ex) {
+        modelInput.value = ex.textproto;
+        runAudit();
+      }
+    });
+
+    document.getElementById('fileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      modelInput.value = await file.text();
+      await runAudit();
+    });
+
+    document.getElementById('formatBtn').addEventListener('click', async () => {
+      const res = await fetch('/api/textproto/format', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        body: modelInput.value,
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        summaryBanner.textContent = `Format error: ${err.error}`;
+        return;
+      }
+      modelInput.value = await res.text();
+      summaryBanner.textContent = 'Formatted to canonical sorted textproto.';
+    });
+
+    document.getElementById('downloadTextBtn').addEventListener('click', () => {
+      const blob = new Blob([modelInput.value], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'model.sozu.textproto';
+      a.click();
+    });
+
+    document.getElementById('downloadPbBtn').addEventListener('click', async () => {
+      const res = await fetch('/api/pb/encode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        body: modelInput.value,
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        summaryBanner.textContent = `Protobuf encode error: ${err.error}`;
+        return;
+      }
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'model.sozu.pb';
+      a.click();
+    });
+
+    async function runAudit() {
+      const extra = {};
+      if (regoInput.value.trim()) {
+        extra['custom.rego'] = regoInput.value;
+      }
+      const res = await fetch('/api/audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          textproto: modelInput.value,
+          include_builtins: includeBuiltins.checked,
+          extra_policies: extra,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        summaryBanner.textContent = `Error: ${data.error}`;
+        issuesContainer.innerHTML = '';
+        violationsContainer.innerHTML = '';
+        diagramsContainer.innerHTML = '';
+        return;
+      }
+
+      summaryBanner.textContent = `${data.model_name} (${data.protobuf_byte_len} B protobuf) — ${data.issues.length} graph issue(s), ${data.violations.length} policy violation(s).`;
+
+      if (!data.issues.length) {
+        issuesContainer.innerHTML = '<div class="card ok"><strong>Graph Integrity:</strong> 0 issues</div>';
+      } else {
+        issuesContainer.innerHTML = data.issues.map(i =>
+          `<div class="card warn"><strong>[GRAPH] ${esc(i.code)}</strong><br/>${esc(i.message)}</div>`
+        ).join('');
+      }
+
+      if (!data.violations.length) {
+        violationsContainer.innerHTML = '<div class="card ok"><strong>Rego Policy Evaluation:</strong> 0 violations</div>';
+      } else {
+        violationsContainer.innerHTML = data.violations.map(v => {
+          const controls = v.metadata?.compliance?.controls?.join(', ') || '';
+          const stride = v.metadata?.application?.stride?.join(', ') || '';
+          const fp = v.fingerprint ? `<div><code>${esc(v.fingerprint)}</code></div>` : '';
+          const metaLine = [stride ? `STRIDE: ${stride}` : '', controls ? `Controls: ${controls}` : ''].filter(Boolean).join(' • ');
+          return `<div class="card err">
+            <strong>[${esc(v.severity).toUpperCase()}] ${esc(v.rule_id)}</strong>
+            <div>${esc(v.message)}</div>
+            ${metaLine ? `<div class="status-line">${esc(metaLine)}</div>` : ''}
+            ${fp}
+          </div>`;
+        }).join('');
+      }
+
+      diagramsContainer.innerHTML = data.diagrams.map(d => {
+        const nodeRows = d.nodes.map(n => `<tr>
+          <td><strong>${esc(n.name)}</strong><br/><code>${esc(n.id)}</code></td>
+          <td>${esc(n.node_type)}</td>
+          <td>${esc(fmtClassification(n.declared_classification))}</td>
+          <td>${esc(fmtClassification(n.propagated_classification))}</td>
+        </tr>`).join('');
+        const flowRows = d.flows.map(f => `<tr>
+          <td>${esc(f.name)}</td>
+          <td><code>${esc(f.source)}</code> &rarr; <code>${esc(f.target)}</code></td>
+          <td>${f.auth_required ? 'Auth Required' : 'Unauthenticated'}</td>
+        </tr>`).join('');
+        return `<div class="card" style="margin-top:8px;">
+          <strong>Diagram: ${esc(d.name)}</strong> <code>${esc(d.id)}</code>
+          <div class="status-line">Boundaries: ${d.boundaries.length ? esc(d.boundaries.join(', ')) : 'none'} • Containers: ${d.container_count} • Ports: ${d.port_count}</div>
+          <table style="margin-top:6px;">
+            <thead><tr><th>Node</th><th>Type</th><th>Declared</th><th>Propagated HWM</th></tr></thead>
+            <tbody>${nodeRows}</tbody>
+          </table>
+          <table style="margin-top:8px;">
+            <thead><tr><th>Flow</th><th>Endpoints</th><th>Auth</th></tr></thead>
+            <tbody>${flowRows}</tbody>
+          </table>
+        </div>`;
+      }).join('');
+    }
+
+    document.getElementById('auditBtn').addEventListener('click', runAudit);
+    init();
+  </script>
+</body>
+</html>

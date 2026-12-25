@@ -1,0 +1,8 @@
+services:
+  sozu-tmt:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SOZU_TMT_ADDR: "0.0.0.0:8080"
+    restart: "no"

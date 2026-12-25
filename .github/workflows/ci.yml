@@ -1,4 +1,4 @@
-name: Flutter CI
+name: CI
 
 on:
   push:
@@ -6,75 +6,26 @@ on:
   pull_request:
 
 jobs:
-  analyze-test-and-build:
+  check-test-and-docker:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout sozu-tmt
         uses: actions/checkout@v4
-        with:
-          path: sozu-tmt
-
-      - name: Checkout sibling sozu-core
-        uses: actions/checkout@v4
-        with:
-          repository: awillis/sozu-core
-          path: sozu-core
-
-      - name: Install Linux desktop dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
 
       - name: Setup Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-unknown-unknown
+          components: clippy, rustfmt
 
-      - name: Cache Cargo build artifacts
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            sozu-core/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('sozu-core/Cargo.lock') }}
+      - name: Check formatting
+        run: cargo fmt --all -- --check
 
-      - name: Build sozu-ffi (native) and sozu-wasm (web)
-        run: |
-          cargo build --manifest-path sozu-core/Cargo.toml -p sozu-ffi --release
-          cargo build --manifest-path sozu-core/Cargo.toml -p sozu-wasm --target wasm32-unknown-unknown --release
-          WB_VERSION=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/"/, "", $3); print $3; exit}' sozu-core/Cargo.lock)
-          curl -fsSL "https://github.com/rustwasm/wasm-bindgen/releases/download/${WB_VERSION}/wasm-bindgen-${WB_VERSION}-x86_64-unknown-linux-musl.tar.gz" \
-            | tar -xz -C /tmp
-          mkdir -p sozu-tmt/web/wasm
-          "/tmp/wasm-bindgen-${WB_VERSION}-x86_64-unknown-linux-musl/wasm-bindgen" \
-            --target web \
-            --out-dir sozu-tmt/web/wasm \
-            sozu-core/target/wasm32-unknown-unknown/release/sozu_wasm.wasm
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Install dependencies
-        working-directory: sozu-tmt
-        run: flutter pub get
-
-      - name: Static analysis
-        working-directory: sozu-tmt
-        run: flutter analyze
+      - name: Clippy lints
+        run: cargo clippy --all-targets -- -D warnings
 
       - name: Run tests
-        working-directory: sozu-tmt
-        run: flutter test
+        run: cargo test
 
-      - name: Verify Flutter Web build
-        working-directory: sozu-tmt
-        run: flutter build web --no-pub
-
-      - name: Verify Flutter Linux build
-        working-directory: sozu-tmt
-        run: flutter build linux --release --no-pub
+      - name: Build Docker image
+        run: docker build -t sozu-tmt:ci .

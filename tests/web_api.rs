@@ -12,7 +12,7 @@ use sozu_tmt::{build_router, EXPECTED_CORE_ABI_VERSION};
 use tower::ServiceExt;
 
 #[tokio::test]
-async fn healthz_and_index_serve_web_only_community_tool() {
+async fn healthz_config_and_index_serve_web_only_community_tool() {
     let app = build_router();
 
     let health_resp = app
@@ -32,7 +32,23 @@ async fn healthz_and_index_serve_web_only_community_tool() {
     assert_eq!(json["service"], "sozu-tmt");
     assert_eq!(json["version"], "0.1.1");
     assert_eq!(json["core_abi_version"], EXPECTED_CORE_ABI_VERSION);
+    assert_eq!(json["core_abi_version"], 1);
     assert_eq!(json["mode"], "single-user-local-non-production");
+
+    let cfg_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/api/config/effective")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(cfg_resp.status(), StatusCode::OK);
+    let cfg_json: Value =
+        serde_json::from_slice(&cfg_resp.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    assert!(cfg_json["entries"].is_array());
 
     let index_resp = app
         .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
@@ -51,6 +67,7 @@ async fn healthz_and_index_serve_web_only_community_tool() {
     .unwrap();
     assert!(html.contains("Sozu TMT"));
     assert!(html.contains("LGPL-3.0-only"));
+    assert!(html.contains("settingsDialog"));
 }
 
 #[tokio::test]
@@ -282,4 +299,7 @@ async fn web_audit_and_builtin_policies_work_end_to_end() {
     assert_eq!(payload["issues"].as_array().unwrap().len(), 0);
     assert_eq!(payload["violations"].as_array().unwrap().len(), 0);
     assert_eq!(payload["diagrams"].as_array().unwrap().len(), 1);
+    let flow = &payload["diagrams"][0]["flows"][0];
+    assert_eq!(flow["source_name"], "External Client");
+    assert_eq!(flow["target_name"], "API Gateway");
 }

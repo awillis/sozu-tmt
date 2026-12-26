@@ -1,0 +1,81 @@
+id: "tmt:model:example-three-tier"
+name: "Three-Tier Web Application (Starter)"
+description: "Simple generic starter model with an unauthenticated database flow to demonstrate Rego diagnostics."
+diagrams {
+  id: "tmt:diagram:root"
+  name: "System Context"
+  nodes {
+    id: "tmt:node:browser"
+    name: "Web Browser"
+    node_type: NODE_TYPE_CLIENT
+    provenance: ENTITY_PROVENANCE_MANUAL
+    attributes {
+      classification {
+        origin: ORIGIN_UNTRUSTED_EXTERNAL
+      }
+    }
+  }
+  nodes {
+    id: "tmt:node:api"
+    name: "Application API"
+    node_type: NODE_TYPE_SERVICE
+    provenance: ENTITY_PROVENANCE_MANUAL
+    boundary_ids: "tmt:boundary:app-zone"
+    attributes {
+      classification {
+        sensitivity: SENSITIVITY_CONFIDENTIAL
+        integrity: INTEGRITY_TRANSPORT_VERIFIED
+        origin: ORIGIN_INTERNAL_SERVICE
+      }
+    }
+  }
+  nodes {
+    id: "tmt:node:db"
+    name: "Primary Database"
+    node_type: NODE_TYPE_DATABASE
+    provenance: ENTITY_PROVENANCE_MANUAL
+    boundary_ids: "tmt:boundary:app-zone"
+    attributes {
+      classification {
+        sensitivity: SENSITIVITY_RESTRICTED
+        integrity: INTEGRITY_SIGNED_IMMUTABLE
+        impact: IMPACT_HIGH
+        tlp: TLP_AMBER
+        ttl: TTL_MULTI_YEAR
+        caveats: "pii"
+      }
+    }
+  }
+  flows {
+    id: "tmt:flow:browser-to-api"
+    name: "HTTPS Request"
+    flow_type: FLOW_TYPE_DATA
+    source: "tmt:node:browser"
+    target: "tmt:node:api"
+    provenance: ENTITY_PROVENANCE_MANUAL
+    attributes {
+      auth_required: true
+    }
+  }
+  flows {
+    id: "tmt:flow:api-to-db"
+    name: "Unauthenticated SQL Query"
+    flow_type: FLOW_TYPE_DATA
+    source: "tmt:node:api"
+    target: "tmt:node:db"
+    provenance: ENTITY_PROVENANCE_MANUAL
+    attributes {
+      auth_required: false
+    }
+  }
+  boundaries {
+    id: "tmt:boundary:app-zone"
+    name: "Private Application Perimeter"
+    boundary_type: BOUNDARY_TYPE_PERIMETER
+    provenance: ENTITY_PROVENANCE_MANUAL
+  }
+}
+entry_points {
+  key: "default"
+  value: "tmt:diagram:root"
+}

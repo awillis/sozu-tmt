@@ -1,0 +1,80 @@
+id: "tmt:model:example-clean-api"
+name: "Authenticated Service & Store (Clean)"
+description: "Generic starter model where sensitive data flows enforce authentication."
+diagrams {
+  id: "tmt:diagram:main"
+  name: "Main Architecture"
+  nodes {
+    id: "tmt:node:client"
+    name: "External Client"
+    node_type: NODE_TYPE_CLIENT
+    provenance: ENTITY_PROVENANCE_MANUAL
+    attributes {
+      classification {
+        origin: ORIGIN_UNTRUSTED_EXTERNAL
+      }
+    }
+  }
+  nodes {
+    id: "tmt:node:gateway"
+    name: "API Gateway"
+    node_type: NODE_TYPE_SERVER
+    provenance: ENTITY_PROVENANCE_MANUAL
+    boundary_ids: "tmt:boundary:vpc"
+    attributes {
+      classification {
+        sensitivity: SENSITIVITY_INTERNAL
+        integrity: INTEGRITY_TRANSPORT_VERIFIED
+        origin: ORIGIN_INTERNAL_SERVICE
+      }
+    }
+  }
+  nodes {
+    id: "tmt:node:store"
+    name: "Encrypted Store"
+    node_type: NODE_TYPE_DATABASE
+    provenance: ENTITY_PROVENANCE_MANUAL
+    boundary_ids: "tmt:boundary:vpc"
+    attributes {
+      classification {
+        sensitivity: SENSITIVITY_CONFIDENTIAL
+        integrity: INTEGRITY_SIGNED_IMMUTABLE
+        impact: IMPACT_MODERATE
+        tlp: TLP_GREEN
+        ttl: TTL_OPERATIONAL
+      }
+    }
+  }
+  flows {
+    id: "tmt:flow:ingress"
+    name: "Authenticated Ingress"
+    flow_type: FLOW_TYPE_DATA
+    source: "tmt:node:client"
+    target: "tmt:node:gateway"
+    provenance: ENTITY_PROVENANCE_MANUAL
+    attributes {
+      auth_required: true
+    }
+  }
+  flows {
+    id: "tmt:flow:query"
+    name: "Mutual TLS DB Query"
+    flow_type: FLOW_TYPE_DATA
+    source: "tmt:node:gateway"
+    target: "tmt:node:store"
+    provenance: ENTITY_PROVENANCE_MANUAL
+    attributes {
+      auth_required: true
+    }
+  }
+  boundaries {
+    id: "tmt:boundary:vpc"
+    name: "Application Perimeter"
+    boundary_type: BOUNDARY_TYPE_PERIMETER
+    provenance: ENTITY_PROVENANCE_MANUAL
+  }
+}
+entry_points {
+  key: "default"
+  value: "tmt:diagram:main"
+}
